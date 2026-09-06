@@ -1,0 +1,83 @@
+┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
+│ This is unexpected; please file an issue.
+└ @ CUDA C:\Users\Administrator\.julia\packages\CUDA\OnIOF\src\initialization.jl:152
+accuracy Nc=1 syevdx value=3.084058216407115e-5 residual=0.00018833069741678872 orth=6.617625617548069e-7 qualified=true
+accuracy Nc=1 cpu_mkl value=6.619577953026479e-5 residual=0.00012813438739026905 orth=9.48126673751225e-6 qualified=true
+accuracy Nc=1 jacobi_old value=7.998411972742758e-7 residual=1.1375865451604743e-6 orth=4.011597972839274e-6 qualified=true
+accuracy Nc=1 jacobi_compact value=7.998411972742758e-7 residual=1.1375865451604743e-6 orth=4.011597972839274e-6 qualified=true
+accuracy Nc=1 davidson value=3.9225169823353667e-7 residual=2.0852291283386613e-6 orth=2.2457073216865317e-7 qualified=true
+eigen Nc=1
+cpu: 210.250 us [135.560, 303.880]
+cpu_inplace: 231.800 us [139.360, 385.430]
+cpu_roundtrip: 302.550 us [223.320, 454.320]
+syevdx_reuse: 1812.600 us [1707.520, 2105.460]
+syevdx_checked: 1865.260 us [1787.050, 2101.820]
+jacobi_old_reuse: 428.800 us [413.820, 463.830]
+jacobi_compact_reuse: 324.700 us [307.020, 348.800]
+jacobi_old_checked: 469.690 us [446.000, 511.240]
+jacobi_compact_checked: 382.680 us [346.990, 428.750]
+davidson_reuse: 323.390 us [308.580, 353.000]
+davidson_checked: 409.750 us [361.050, 435.000]
+cpu_default: 1383.800 us [1099.290, 1850.340]
+jacobi_old: 1489.940 us [1275.440, 1772.080]
+jacobi_compact: 1410.650 us [1186.070, 1771.150]
+davidson: 1454.430 us [1205.890, 1977.230]
+accuracy Nc=3 syevdx value=3.0840582195157396e-5 residual=0.0002388848904206671 orth=1.0714259476479703e-6 qualified=false
+accuracy Nc=3 cpu_mkl value=6.392114757147738e-5 residual=0.00012449149646152585 orth=9.429641527208444e-6 qualified=true
+accuracy Nc=3 jacobi_old value=7.998412283605205e-7 residual=1.2803109706701579e-6 orth=5.714588777486778e-6 qualified=true
+accuracy Nc=3 jacobi_compact value=7.998412283605205e-7 residual=1.2803109706701579e-6 orth=5.714588777486778e-6 qualified=true
+accuracy Nc=3 davidson value=6.093827731312729e-7 residual=1.3628794748325061e-5 orth=4.547626563375065e-7 qualified=true
+eigen Nc=3
+cpu: 244.550 us [183.540, 367.850]
+cpu_inplace: 235.180 us [165.340, 337.890]
+cpu_roundtrip: 321.060 us [239.250, 446.480]
+syevdx_reuse: 1868.040 us [1738.530, 2276.700]
+syevdx_checked: 1927.490 us [1818.960, 2387.150]
+jacobi_old_reuse: 450.910 us [438.520, 706.350]
+jacobi_compact_reuse: 360.920 us [337.620, 556.660]
+jacobi_old_checked: 508.640 us [475.790, 552.970]
+jacobi_compact_checked: 419.850 us [385.450, 587.670]
+davidson_reuse: 414.260 us [403.570, 659.340]
+davidson_checked: 501.830 us [464.300, 749.290]
+cpu_default: 1325.810 us [1114.220, 1664.610]
+jacobi_old: 1453.150 us [1268.600, 1637.360]
+jacobi_compact: 1329.380 us [1121.020, 1760.510]
+davidson: 1411.920 us [1317.300, 1613.170]
+accuracy Nc=5 syevdx value=4.015527918355133e-5 residual=0.0002388848904206671 orth=1.672774079141538e-6 qualified=false
+accuracy Nc=5 cpu_mkl value=6.702058913488074e-5 residual=0.00013600123178058202 orth=1.1991340592860241e-5 qualified=true
+accuracy Nc=5 jacobi_old value=5.621088003948671e-6 residual=5.649647105196994e-6 orth=7.422711929704106e-6 qualified=true
+accuracy Nc=5 jacobi_compact value=5.621088003948671e-6 residual=5.649647105196994e-6 orth=7.422711929704106e-6 qualified=true
+accuracy Nc=5 davidson value=5.774307872741247e-6 residual=6.0669711955594935e-6 orth=2.9282347120770994e-7 qualified=true
+eigen Nc=5
+cpu: 292.610 us [187.530, 348.050]
+cpu_inplace: 291.680 us [188.390, 417.050]
+cpu_roundtrip: 357.350 us [250.300, 568.170]
+syevdx_reuse: 1813.760 us [1737.900, 2402.650]
+syevdx_checked: 1920.950 us [1833.440, 2620.010]
+jacobi_old_reuse: 460.650 us [445.320, 675.140]
+jacobi_compact_reuse: 355.970 us [337.610, 546.830]
+jacobi_old_checked: 516.930 us [490.620, 610.010]
+jacobi_compact_checked: 417.030 us [388.420, 556.960]
+davidson_reuse: 748.400 us [738.440, 789.210]
+davidson_checked: 840.100 us [814.760, 1194.050]
+cpu_default: 1413.280 us [1187.610, 1763.040]
+jacobi_old: 1509.320 us [1330.870, 1778.440]
+jacobi_compact: 1544.960 us [1259.360, 1836.820]
+davidson: 1818.420 us [1652.800, 1939.990]
+accuracy Nc=9 syevdx value=7.60635212628813e-5 residual=0.0002388848904206671 orth=2.2226587281123696e-6 qualified=false
+accuracy Nc=9 cpu_mkl value=6.505681406032693e-5 residual=0.00013566964259796778 orth=1.4453459050816431e-5 qualified=true
+accuracy Nc=9 jacobi_old value=1.8103314545214744e-5 residual=1.8117075749326116e-5 orth=1.0382351275694168e-5 qualified=true
+accuracy Nc=9 jacobi_compact value=1.8103314545214744e-5 residual=1.8117075749326116e-5 orth=1.0382351275694168e-5 qualified=true
+eigen Nc=9
+cpu: 337.740 us [270.230, 415.590]
+cpu_inplace: 350.280 us [261.360, 447.480]
+cpu_roundtrip: 419.140 us [314.550, 556.090]
+syevdx_reuse: 1777.890 us [1706.140, 1886.370]
+syevdx_checked: 1872.870 us [1807.020, 1986.140]
+jacobi_old_reuse: 500.760 us [479.630, 523.610]
+jacobi_compact_reuse: 404.250 us [387.940, 427.100]
+jacobi_old_checked: 550.410 us [518.370, 570.450]
+jacobi_compact_checked: 466.960 us [439.840, 513.690]
+cpu_default: 1292.310 us [1162.760, 1624.810]
+jacobi_old: 1358.540 us [1248.080, 1579.320]
+jacobi_compact: 1288.410 us [1182.840, 1518.600]

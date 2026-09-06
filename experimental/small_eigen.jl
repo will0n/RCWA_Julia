@@ -16,9 +16,11 @@ struct JacobiWorkspace{N,R}
     info::CuVector{Int32} # 0 = converged, 1 = iteration limit; second entry = sweeps
     firstrow::Int32
     threads::Int
+    tiles::CuMatrix{Int32}
+    compact::Bool
 end
 
-function JacobiWorkspace(n::Integer, k::Integer, rows::UnitRange; threads=256)
+function JacobiWorkspace(n::Integer, k::Integer, rows::UnitRange; threads=256, compact=false)
     1 <= n <= 81 || throw(ArgumentError("experimental solver supports 1 <= n <= 81"))
     1 <= k <= n || throw(ArgumentError("expected 1 <= k <= n"))
     1 <= first(rows) <= last(rows) <= n || throw(ArgumentError("invalid eigenvector rows"))
@@ -26,8 +28,18 @@ function JacobiWorkspace(n::Integer, k::Integer, rows::UnitRange; threads=256)
     4*(n*n + n*length(rows) + 5*(n+1)) <= 48*1024 ||
         throw(ArgumentError("too many rows for shared memory; validate in row chunks"))
     threads in (128,256) || throw(ArgumentError("threads must be 128 or 256"))
+    npairs = (isodd(n) ? n+1 : n)÷2
+    tiles = Matrix{Int32}(undef,2,compact ? npairs*(npairs-1)÷2 : 0)
+    index = 0
+    if compact
+        for cp in 2:npairs, rp in 1:cp-1
+            index += 1
+            tiles[:,index] .= (rp,cp)
+        end
+    end
     JacobiWorkspace{Int(n),length(rows)}(CUDA.zeros(Float32,k),
-        CUDA.zeros(Float32,length(rows),k), CUDA.zeros(Int32,2), Int32(first(rows)),threads)
+        CUDA.zeros(Float32,length(rows),k), CUDA.zeros(Int32,2), Int32(first(rows)),threads,
+        CuArray(tiles),compact)
 end
 
 # Round-robin matching: a fixed dummy vertex for odd n; every unordered pair
@@ -40,7 +52,7 @@ end
 end
 
 function jacobi_kernel!(values, vectors, info, input, firstrow, tol, max_sweeps,
-                        ::Val{N}, ::Val{R}) where {N,R}
+                        ::Val{N}, ::Val{R}, tiles=nothing, ::Val{COMPACT}=Val(false)) where {N,R,COMPACT}
     A = CuStaticSharedArray(Float32,(N,N))
     V = CuStaticSharedArray(Float32,(R,N))
     # c, s and updated diagonal for each pair
@@ -85,9 +97,14 @@ function jacobi_kernel!(values, vectors, info, input, firstrow, tol, max_sweeps,
             # Each off-diagonal 2x2 tile reads/writes only its own elements.
             # Fuse G_row' * tile * G_col, then mirror its transpose exactly.
             # This halves tile arithmetic and needs no intermediate barrier.
-            for idx in tid:nt:npairs*npairs
-                rp,cp = (idx-one)%npairs+one,(idx-one)÷npairs+one
-                if rp < cp
+            count = COMPACT ? npairs*(npairs-one)÷Int32(2) : npairs*npairs
+            for idx in tid:nt:count
+                if COMPACT
+                    @inbounds rp,cp = tiles[1,idx],tiles[2,idx]
+                else
+                    rp,cp = (idx-one)%npairs+one,(idx-one)÷npairs+one
+                end
+                if COMPACT || rp < cp
                     @inbounds p,q = pairs[1,rp],pairs[2,rp]
                     @inbounds u,v = pairs[1,cp],pairs[2,cp]
                     @inbounds cr,sr = cs[1,rp],cs[2,rp]
@@ -172,7 +189,7 @@ function jacobi!(ws::JacobiWorkspace{N,R}, A::CuMatrix{Float32};
     isfinite(tol) && tol > 0 || throw(ArgumentError("tol must be finite and positive"))
     max_sweeps > 0 || throw(ArgumentError("max_sweeps must be positive"))
     @cuda threads=ws.threads blocks=1 jacobi_kernel!(ws.values,ws.vectors,ws.info,A,
-        ws.firstrow,Float32(tol),Int32(max_sweeps),Val(N),Val(R))
+        ws.firstrow,Float32(tol),Int32(max_sweeps),Val(N),Val(R),ws.tiles,Val(ws.compact))
     return ws.values,ws.vectors
 end
 
@@ -183,8 +200,8 @@ function check_convergence(ws::JacobiWorkspace)
 end
 
 "Allocating, checked interface, with device-resident outputs."
-function jacobi(A::CuMatrix{Float32}, k::Integer, rows::UnitRange; kwargs...)
-    ws = JacobiWorkspace(size(A,1),k,rows)
+function jacobi(A::CuMatrix{Float32}, k::Integer, rows::UnitRange; compact=false, kwargs...)
+    ws = JacobiWorkspace(size(A,1),k,rows;compact=compact)
     jacobi!(ws,A;kwargs...)
     check_convergence(ws)
     return ws.values,ws.vectors
