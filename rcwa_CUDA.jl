@@ -192,8 +192,16 @@ function rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
     return DR,DT
 end
 
+# Eigensolver callback contract: (A_gpu, k, rows) -> (lowest_values, vectors[rows,:]).
+# Defaults to MKL. Experimental GPU solvers can be supplied without changing TM.
+function _te_cpu_modes(A, k, rows)
+    F = eigen(Symmetric(Array(A)), 1:k)
+    return F.values, F.vectors[rows,:]
+end
+
 function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32, Nc::Int32)
+    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32, Nc::Int32;
+    eigensolver=_te_cpu_modes)
 
     #M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
@@ -210,18 +218,17 @@ function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
     A = KX_2 - E
     #qsqr,w = eigen(Symmetric(Array(A)));
     M = 2*Nc+1 #total number of diffraction orders
-    qsqr,w = eigen(Symmetric(Array(A)), 1:M);
+    qsqr,w = eigensolver(A, M, (ind0-Nc):(ind0+Nc))
     #display(Array(-qsqr)[1:3])
     q = sqrt.(complex.(qsqr))
     #display(q)
     
     #q = q[1:M]
-    w = w[ind0-Nc:ind0+Nc,:]
     CUDA.@allowscalar kx_2 = @views kx_2a[(ind0-Nc):(ind0+Nc)]
     ind0 = Nc+1 #new index of the 0th order
 
-    q_gpu = CuArray(q)
-    W = CuArray(w)
+    q_gpu = q isa CuArray ? q : CuArray(q)
+    W = w isa CuArray ? w : CuArray(w)
     V = W .* reshape(q_gpu, 1, :)
     #X = CuArray(Diagonal(exp.(-k0*d.*q)))
     X = Diagonal(exp.(-k0*d.*q_gpu))
