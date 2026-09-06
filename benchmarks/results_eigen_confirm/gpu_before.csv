@@ -1,0 +1,2 @@
+timestamp, name, pstate, utilization.gpu [%], clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W]
+2026/09/06 11:13:53.973, NVIDIA GeForce RTX 4070, P8, 2 %, 210 MHz, 405 MHz, 49, 19.11 W

@@ -4,7 +4,7 @@ using CUDA
 using MKL
 
 function sqrt_m(x::Float32) #modified sqrt for k_{1,zi} and k_{2,zi}
-    y::ComplexF64 = 0
+    y::ComplexF32 = 0
     if x>=0
         y = sqrt(x)
     else
@@ -70,7 +70,7 @@ end
 
 """
     rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Float32)
+    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32)
 
     p for period, f for fill factor, d for depth
     nr,ng,n1,n2 for refractive indices of ridge, groove, incident and output sides
@@ -83,12 +83,13 @@ function rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
     M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
     #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2*pi/λ
+    k0 = 2f0*Float32(pi)/λ
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
     E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
-    #kx = CuArray([n1 * sin(θ) - i * (λ/p) for i=-N:N])
-    kx = @. n1 * sin(θ) - cu(Int32(-N):Int32(N)) * (λ/p) #broadcast with GPU
+    orders = CuArray(collect(-N:N))
+    kx0, step = n1*sin(θ), λ/p
+    kx = @. kx0 - orders*step
     kx_2 = kx.^2
     #KX = Diagonal(kx)
     KX_2 = Diagonal(kx_2)
@@ -96,32 +97,32 @@ function rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
     qsqr,w = eigen(Symmetric(Array(A)));
     q = sqrt.(complex.(qsqr))
 
-    Q = CUDA.Diagonal(q)
+    q_gpu = CuArray(q)
     W = CuArray(w)
-    V = W*Q
+    V = W .* reshape(q_gpu, 1, :)
     #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*CuArray(q)))
+    X = Diagonal(exp.(-k0*d.*q_gpu))
     y1 = map(sqrt_m, n1^2 .- kx_2)
     Y1 = Diagonal(y1)
     y2 = map(sqrt_m, n2^2 .- kx_2)
     Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
+    Y1W = ComplexF32(0, 1).*(Y1*W)
     M1 = Y1W + V
     M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
+    Y2W = ComplexF32(0, 1).*(Y2*W)
     M3 = (Y2W - V)*X
     M4 = Y2W + V
 
     AA = [[M1 M2]; [M3 M4]]
     nc = n1*cos(θ)
-    #CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
-    CUDA.@allowscalar vt = 1.0im*(nc + @views y1[ind0])
-    VDa = complex.(zeros(2*M))
+    #CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + y1[ind0])
+    CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + @views y1[ind0])
+    VDa = zeros(ComplexF32, 2*M)
     VDa[ind0] = vt
     VD = CuArray(VDa)
     VC = AA \ VD #solve A*VC = VD
-    Vinca = complex.(zeros(M))
-    Vinca[ind0] = complex(1.0)
+    Vinca = zeros(ComplexF32, M)
+    Vinca[ind0] = one(ComplexF32)
     Vinc = CuArray(Vinca)
     WX = W*X
     VT = [WX W]*VC
@@ -141,44 +142,46 @@ function rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
     M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
     #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2*pi/λ
+    k0 = 2f0*Float32(pi)/λ
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
     E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
-    #kx = CuArray([n1 * sin(θ) - i * (λ/p) for i=-N:N])
-    kx = @. n1 * sin(θ) - cu(Int32(-N):Int32(N)) * (λ/p) #broadcast with GPU
+    orders = CuArray(collect(-N:N))
+    kx0, step = n1*sin(θ), λ/p
+    kx = @. kx0 - orders*step
     kx_2 = kx.^2
     KX = Diagonal(kx)
-    EB = E*KX*(E\KX) - E
+    E_factor = lu(E)
+    EB = E*KX*(E_factor\CuArray(KX)) - E
     qsqr,w = eigen(Array(EB));
     #display(Array(-qsqr)[1:3])
     q = sqrt.(complex.(qsqr))
-    Q = CuArray(Diagonal(q))
+    q_gpu = CuArray(q)
     W = CuArray(w)
-    V = (E\W)*Q
+    V = (E_factor\W) .* reshape(q_gpu, 1, :)
     #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*CuArray(q)))
+    X = Diagonal(exp.(-k0*d.*q_gpu))
     y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
     Y1 = Diagonal(y1)
     y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
     Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
+    Y1W = ComplexF32(0, 1).*(Y1*W)
     M1 = Y1W + V
     M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
+    Y2W = ComplexF32(0, 1).*(Y2*W)
     M3 = (Y2W - V)*X
     M4 = Y2W + V
 
     AA = [[M1 M2]; [M3 M4]]
     #nc = cos(θ)/n1
-    #CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
-    CUDA.@allowscalar vt = 1.0im*(cos(θ)/n1 + @views y1[ind0])
-    VDa = complex.(zeros(2*M))
+    #CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + y1[ind0])
+    CUDA.@allowscalar vt = ComplexF32(0, 1)*(cos(θ)/n1 + @views y1[ind0])
+    VDa = zeros(ComplexF32, 2*M)
     VDa[ind0] = vt
     VD = CuArray(VDa)
     VC = AA \ VD #solve A*VC = VD
-    Vinca = complex.(zeros(M))
-    Vinca[ind0] = complex(1.0)
+    Vinca = zeros(ComplexF32, M)
+    Vinca[ind0] = one(ComplexF32)
     Vinc = CuArray(Vinca)
     WX = W*X
     VT = [WX W]*VC
@@ -195,12 +198,13 @@ function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
     #M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
     #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2*pi/λ
+    k0 = 2f0*Float32(pi)/λ
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
     E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
-    #kx = CuArray([n1 * sin(θ) - i * (λ/p) for i=-N:N])
-    kx = @. n1 * sin(θ) - cu(Int32(-N):Int32(N)) * (λ/p) #broadcast with GPU
+    orders = CuArray(collect(-N:N))
+    kx0, step = n1*sin(θ), λ/p
+    kx = @. kx0 - orders*step
     kx_2a = kx.^2
     KX_2 = Diagonal(kx_2a)
     A = KX_2 - E
@@ -216,32 +220,32 @@ function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
     CUDA.@allowscalar kx_2 = @views kx_2a[(ind0-Nc):(ind0+Nc)]
     ind0 = Nc+1 #new index of the 0th order
 
-    Q = CuArray(Diagonal(q))
+    q_gpu = CuArray(q)
     W = CuArray(w)
-    V = W*Q
+    V = W .* reshape(q_gpu, 1, :)
     #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*CuArray(q)))
+    X = Diagonal(exp.(-k0*d.*q_gpu))
     y1 = map(sqrt_m, n1^2 .- kx_2)
     Y1 = Diagonal(y1)
     y2 = map(sqrt_m, n2^2 .- kx_2)
     Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
+    Y1W = ComplexF32(0, 1).*(Y1*W)
     M1 = Y1W + V
     M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
+    Y2W = ComplexF32(0, 1).*(Y2*W)
     M3 = (Y2W - V)*X
     M4 = Y2W + V
 
     AA = [[M1 M2]; [M3 M4]]
     nc = n1*cos(θ)
-    CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
-    #CUDA.@allowscalar vt = 1.0im*(nc + view(y1,ind0))
-    VDa = complex.(zeros(2*M))
+    CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + y1[ind0])
+    #CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + view(y1,ind0))
+    VDa = zeros(ComplexF32, 2*M)
     VDa[ind0] = vt
     VD = CuArray(VDa)
     VC = AA \ VD #solve A*VC = VD
-    Vinca = zeros(M)
-    Vinca[ind0] = complex(1.0)
+    Vinca = zeros(ComplexF32, M)
+    Vinca[ind0] = one(ComplexF32)
     Vinc = CuArray(Vinca)
     WX = W*X
     VT = [WX W]*VC
@@ -257,20 +261,22 @@ function fast_rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
     #M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
     #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2*pi/λ
+    k0 = 2f0*Float32(pi)/λ
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
     E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
-    #kx = CuArray([n1 * sin(θ) - i * (λ/p) for i=-N:N])
-    kx = @. n1 * sin(θ) - cu(Int32(-N):Int32(N)) * (λ/p) #broadcast with GPU
+    orders = CuArray(collect(-N:N))
+    kx0, step = n1*sin(θ), λ/p
+    kx = @. kx0 - orders*step
     kx_2a = kx.^2
     KX = Diagonal(kx)
-    EB = Array(E*KX*(E\KX) - E) #EB is not Symmetric
+    E_factor = lu(E)
+    EB = Array(E*KX*(E_factor\CuArray(KX)) - E) #EB is not Symmetric
     M = 2*Nc+1 #total number of diffraction orders
     #qsqr,w = eigen(Array(EB));
     #qsqr,w = eigen(Symmetric(Array(EB)), 1:M);
-    vals = eigvals(EB)
-    vecs = eigvecs(EB)
+    modes = eigen(EB)
+    vals, vecs = modes.values, modes.vectors
     qsqr = @views vals[1:M]
     w = @views vecs[:,1:M]
     #display(Array(-qsqr)[1:3])
@@ -280,33 +286,34 @@ function fast_rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
     ind0 = Nc+1 #new index of the 0th order
 
     
-    Q = CuArray(Diagonal(q))
+    q_gpu = CuArray(q)
     W = CuArray(w)
-    CUDA.@allowscalar EE = @views E[1:M,1:M]
-    V = (EE\W)*Q
+    # Truncation changes the system: a submatrix needs its own factorization.
+    EE_factor = Nc == N ? E_factor : lu(CuArray(@view E[1:M, 1:M]))
+    V = (EE_factor\W) .* reshape(q_gpu, 1, :)
     #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*CuArray(q)))
+    X = Diagonal(exp.(-k0*d.*q_gpu))
     y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
     Y1 = Diagonal(y1)
     y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
     Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
+    Y1W = ComplexF32(0, 1).*(Y1*W)
     M1 = Y1W + V
     M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
+    Y2W = ComplexF32(0, 1).*(Y2*W)
     M3 = (Y2W - V)*X
     M4 = Y2W + V
 
     AA = [[M1 M2]; [M3 M4]]
     #nc = cos(θ)/n1
-    #CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
-    CUDA.@allowscalar vt = 1.0im*(cos(θ)/n1 + @views y1[ind0])
-    VDa = complex.(zeros(2*M))
+    #CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + y1[ind0])
+    CUDA.@allowscalar vt = ComplexF32(0, 1)*(cos(θ)/n1 + @views y1[ind0])
+    VDa = zeros(ComplexF32, 2*M)
     VDa[ind0] = vt
     VD = CuArray(VDa)
     VC = AA \ VD #solve A*VC = VD
-    Vinca = complex.(zeros(M))
-    Vinca[ind0] = complex(1.0)
+    Vinca = zeros(ComplexF32, M)
+    Vinca[ind0] = one(ComplexF32)
     Vinc = CuArray(Vinca)
     WX = W*X
     VT = [WX W]*VC

@@ -1,0 +1,26 @@
+CUDA toolchain: 
+- runtime 13.1, artifact installation
+- driver 591.74.0 for 13.1
+- compiler 13.0
+
+CUDA libraries: 
+- CUBLAS: 13.0.2
+- CURAND: 10.4.0
+- CUFFT: 12.0.0
+- CUSOLVER: 12.0.4
+- CUSPARSE: 12.6.3
+- CUPTI: 2025.3.1 (API 13.0.1)
+- NVML: 13.0.0+591.74
+
+Julia packages: 
+- CUDA: 5.9.0
+- CUDA_Driver_jll: 13.0.1+0
+- CUDA_Compiler_jll: 0.2.1+0
+- CUDA_Runtime_jll: 0.19.1+0
+
+Toolchain:
+- Julia: 1.12.5
+- LLVM: 18.1.7
+
+1 device:
+  0: NVIDIA GeForce RTX 4070 (sm_89, 9.439 GiB / 11.994 GiB available)

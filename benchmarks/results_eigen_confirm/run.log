@@ -1,0 +1,6 @@
+┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
+│ This is unexpected; please file an issue.
+└ @ CUDA C:\Users\Administrator\.julia\packages\CUDA\OnIOF\src\initialization.jl:152
+full N=40 Nc=40 threads=4 cpu_mrrr=0.3193ms cpu_dc=0.3835ms gpu_dc=1.7726ms cpu_roundtrip=0.3901ms
+full N=80 Nc=80 threads=4 cpu_mrrr=3.4503ms cpu_dc=3.3141ms gpu_dc=2.5983ms cpu_roundtrip=4.1788ms
+full N=99 Nc=99 threads=4 cpu_mrrr=5.4749ms cpu_dc=4.9949ms gpu_dc=4.5236ms cpu_roundtrip=6.5476ms

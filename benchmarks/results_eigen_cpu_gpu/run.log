@@ -1,0 +1,23 @@
+┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
+│ This is unexpected; please file an issue.
+└ @ CUDA C:\Users\Administrator\.julia\packages\CUDA\OnIOF\src\initialization.jl:152
+full N=8 Nc=8 threads=1 cpu_mrrr=0.0287ms cpu_dc=0.029ms gpu_dc=0.6103ms cpu_roundtrip=0.3985ms
+full N=20 Nc=20 threads=1 cpu_mrrr=0.1433ms cpu_dc=0.1945ms gpu_dc=1.012ms cpu_roundtrip=0.2168ms
+full N=40 Nc=40 threads=1 cpu_mrrr=0.3191ms cpu_dc=0.3755ms gpu_dc=1.8483ms cpu_roundtrip=0.4247ms
+full N=60 Nc=60 threads=1 cpu_mrrr=1.4756ms cpu_dc=1.3802ms gpu_dc=2.6556ms cpu_roundtrip=1.6052ms
+full N=80 Nc=80 threads=1 cpu_mrrr=3.2651ms cpu_dc=3.1186ms gpu_dc=1.4524ms cpu_roundtrip=3.5313ms
+full N=99 Nc=99 threads=1 cpu_mrrr=5.0589ms cpu_dc=4.6967ms gpu_dc=1.9118ms cpu_roundtrip=5.4269ms
+partial N=40 Nc=1 threads=1 cpu_partial=0.1542ms cpu_partial_roundtrip=0.2314ms gpu_full_select=1.9331ms
+partial N=40 Nc=3 threads=1 cpu_partial=0.1717ms cpu_partial_roundtrip=0.2829ms gpu_full_select=1.891ms
+partial N=40 Nc=5 threads=1 cpu_partial=0.2115ms cpu_partial_roundtrip=0.288ms gpu_full_select=1.8778ms
+partial N=40 Nc=9 threads=1 cpu_partial=0.2772ms cpu_partial_roundtrip=0.3964ms gpu_full_select=1.8944ms
+full N=8 Nc=8 threads=4 cpu_mrrr=0.0267ms cpu_dc=0.0259ms gpu_dc=0.3115ms cpu_roundtrip=0.0954ms
+full N=20 Nc=20 threads=4 cpu_mrrr=0.1439ms cpu_dc=0.1977ms gpu_dc=1.031ms cpu_roundtrip=0.2206ms
+full N=40 Nc=40 threads=4 cpu_mrrr=0.3233ms cpu_dc=0.3854ms gpu_dc=1.8319ms cpu_roundtrip=0.4275ms
+full N=60 Nc=60 threads=4 cpu_mrrr=1.4573ms cpu_dc=1.5188ms gpu_dc=3.2998ms cpu_roundtrip=1.7254ms
+full N=80 Nc=80 threads=4 cpu_mrrr=3.3072ms cpu_dc=3.1789ms gpu_dc=1.4145ms cpu_roundtrip=3.5916ms
+full N=99 Nc=99 threads=4 cpu_mrrr=5.285ms cpu_dc=4.8627ms gpu_dc=1.6577ms cpu_roundtrip=5.5068ms
+partial N=40 Nc=1 threads=4 cpu_partial=0.1433ms cpu_partial_roundtrip=0.2362ms gpu_full_select=1.8285ms
+partial N=40 Nc=3 threads=4 cpu_partial=0.1825ms cpu_partial_roundtrip=0.276ms gpu_full_select=1.7864ms
+partial N=40 Nc=5 threads=4 cpu_partial=0.213ms cpu_partial_roundtrip=0.3001ms gpu_full_select=1.7759ms
+partial N=40 Nc=9 threads=4 cpu_partial=0.2759ms cpu_partial_roundtrip=0.3782ms gpu_full_select=1.8041ms

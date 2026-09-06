@@ -1,0 +1,13 @@
+Nc = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+parameters = "p=1,f=.37,d=.21,nr=1.65,ng=1.1,n1=1,n2=1.2,wavelength=.71,theta=.11 rad"
+device = "NVIDIA GeForce RTX 4070"
+N = 40
+blas_threads = 4
+timing = "Synchronized wall clock, randomized baseline/optimized order; GC outside measurement"
+cuda_jl = "5.9.0"
+warmups = 5
+baseline_sha256 = "f5cb726f5aed5c7087335655602314737a1d2e875110f8bd7963f4579d2f2184"
+optimized_sha256 = "4f40902abee7fc20f5c4c931b99f97076cc33b943b21a2e8413710931e92ea39"
+julia = "1.12.5"
+samples = 21
+baseline = "Original version with only GPU compatibility fixes, identical GPU kx construction"
