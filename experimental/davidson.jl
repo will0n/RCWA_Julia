@@ -1,12 +1,14 @@
 # Included inside PartialTEEigen. Restarted block Davidson-style Rayleigh-Ritz
 # iteration, entirely inside one CUDA block. Intended for low TE modes, k<=11.
-export DavidsonWorkspace, davidson!, davidson, check_davidson
+export DavidsonWorkspace, davidson!, davidson, check_davidson, reset_davidson!
 
 struct DavidsonWorkspace{N,K,S,M}
     values::CuVector{Float32}
     vectors::CuMatrix{Float32} # complete vectors, required for residual checks
     residuals::CuVector{Float32}
-    info::CuVector{Int32} # status (0 ok/1 limit/2 rank failure/3 Ritz failure), iterations
+    info::CuVector{Int32} # status (0 ok/1 limit/2 rank failure/3 Ritz failure), iterations, warm-used
+    seed::CuMatrix{Float32} # all n x (k+2) Ritz vectors, not cropped output rows
+    seed_valid::CuVector{Int32}
 end
 
 function DavidsonWorkspace(n::Integer,k::Integer)
@@ -15,7 +17,7 @@ function DavidsonWorkspace(n::Integer,k::Integer)
     m = 2s
     m <= n <= 81 || throw(ArgumentError("expected 2(k+2) <= n <= 81"))
     DavidsonWorkspace{Int(n),Int(k),s,m}(CUDA.zeros(Float32,k),CUDA.zeros(Float32,n,k),
-        CUDA.zeros(Float32,k),CUDA.zeros(Int32,2))
+        CUDA.zeros(Float32,k),CUDA.zeros(Int32,3),CUDA.zeros(Float32,n,s),CUDA.zeros(Int32,1))
 end
 
 @inline function warp_sum(x)
@@ -92,7 +94,8 @@ function orthonormalize!(B,dots,meta,n,cols,tid,nt)
 end
 
 function davidson_kernel!(values,vectors,residuals,info,A,tol,maxiter,
-                          ::Val{N},::Val{K},::Val{S},::Val{M}) where {N,K,S,M}
+                          ::Val{N},::Val{K},::Val{S},::Val{M},seed,seed_valid,
+                          ::Val{WARM}) where {N,K,S,M,WARM}
     B = CuStaticSharedArray(Float32,(N,M))
     AB = CuStaticSharedArray(Float32,(N,M))
     X = CuStaticSharedArray(Float32,(N,S))
@@ -109,6 +112,12 @@ function davidson_kernel!(values,vectors,residuals,info,A,tol,maxiter,
     tid,nt = threadIdx().x,blockDim().x
     lane,warp = (tid-one)%Int32(32)+one,(tid-one)÷Int32(32)+one
     warps = nt÷Int32(32)
+    @inbounds usewarm = WARM && seed_valid[1] != 0
+    sync_threads()
+    if tid == one
+        @inbounds seed_valid[1] = 0 # every failure invalidates the previous seed
+        @inbounds info[3] = Int32(usewarm)
+    end
     for idx in tid:nt:s*(s-one)÷Int32(2)
         # Bounded positive Float32 expression: truncation is floor here.
         cp = unsafe_trunc(Int32,(1f0+sqrt(1f0+8f0*Float32(idx-one)))*.5f0)+one
@@ -128,8 +137,16 @@ function davidson_kernel!(values,vectors,residuals,info,A,tol,maxiter,
         for col in one:s
             # Coordinate start biased toward the lowest diagonal, plus a small
             # dense seed. This is a TE heuristic, not a lowest-spectrum proof.
-            seed = Float32(mod(row*Int32(13)+col*Int32(17),Int32(23))-Int32(11))*1f-4
-            @inbounds B[row,col] = Float32(rank == col)+seed
+            perturbation = Float32(mod(row*Int32(13)+col*Int32(17),Int32(23))-Int32(11))*1f-4
+            fresh = Float32(rank == col)+perturbation
+            if usewarm
+                @inbounds B[row,col] = seed[row,col]
+                # Fresh exploration directions keep the initial space from
+                # being restricted to previously converged (possibly wrong) modes.
+                @inbounds B[row,s+col] = fresh
+            else
+                @inbounds B[row,col] = fresh
+            end
         end
     end
     sync_threads()
@@ -141,7 +158,7 @@ function davidson_kernel!(values,vectors,residuals,info,A,tol,maxiter,
         @inbounds meta[2] = bound+1f0
     end
     sync_threads()
-    cols = s
+    cols = usewarm ? m : s
     for iteration in one:maxiter
         # Reorthogonalize retained Ritz vectors too: omitting this lets Float32
         # orthogonality drift accumulate and can prevent residual convergence.
@@ -257,8 +274,14 @@ function davidson_kernel!(values,vectors,residuals,info,A,tol,maxiter,
             for col in tid:nt:k
                 @inbounds values[col],residuals[col] = theta[col],norms[col]
             end
+            if done
+                for idx in tid:nt:n*s
+                    @inbounds seed[idx] = X[idx]
+                end
+            end
             if tid == one
                 @inbounds info[1],info[2] = done ? Int32(0) : Int32(1),iteration
+                @inbounds seed_valid[1] = Int32(done)
             end
             return
         end
@@ -274,14 +297,18 @@ function davidson_kernel!(values,vectors,residuals,info,A,tol,maxiter,
     return
 end
 
-function davidson!(ws::DavidsonWorkspace{N,K,S,M},A::CuMatrix{Float32};tol=2f-5,maxiter=40) where {N,K,S,M}
+function davidson!(ws::DavidsonWorkspace{N,K,S,M},A::CuMatrix{Float32};tol=2f-5,maxiter=40,
+                   warm_start=false) where {N,K,S,M}
     size(A) == (N,N) || throw(DimensionMismatch("workspace and input differ"))
     isfinite(tol) && tol > 0 || throw(ArgumentError("tol must be finite and positive"))
     1 <= maxiter <= typemax(Int32) || throw(ArgumentError("invalid iteration limit"))
     @cuda threads=256 blocks=1 davidson_kernel!(ws.values,ws.vectors,ws.residuals,ws.info,A,
-        Float32(tol),Int32(maxiter),Val(N),Val(K),Val(S),Val(M))
+        Float32(tol),Int32(maxiter),Val(N),Val(K),Val(S),Val(M),ws.seed,ws.seed_valid,Val(warm_start))
     return ws.values,ws.vectors
 end
+
+"Invalidate a scan's history. Do this before each independently timed scan."
+reset_davidson!(ws::DavidsonWorkspace) = (fill!(ws.seed_valid,Int32(0));ws)
 
 function check_davidson(ws::DavidsonWorkspace)
     info = Array(ws.info)

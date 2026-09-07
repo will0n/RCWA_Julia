@@ -110,7 +110,8 @@ preconditioned residuals, and performs the projected eigensolve using the
 custom CUDA Jacobi routine. Everything runs inside one block, including
 CGS2 reorthogonalization and the final explicit residual check against the
 original matrix. Each call starts from the lowest diagonal coordinates plus
-a small deterministic dense seed. It does not reuse a previous eigenspace.
+a small deterministic dense seed by default. The optional continuation path
+described below can reuse a previous eigenspace.
 
 The prototype supports `1<=k<=11` and `2(k+2)<=n<=81`. Its convergence gate
 is a maximum full-space vector residual of 2e-5, with 40 iterations allowed.
@@ -134,3 +135,88 @@ These benchmarks preserve the earlier results and write separate
 `results_partial_eigen*` directories. They distinguish solver reuse,
 allocating/checked calls, RCWA total times, and explicit accuracy gates.
 See [the follow-up results](../benchmarks/REPORT_PARTIAL_EIGEN.md).
+
+## Parameter scans: batched Jacobi and Davidson continuation
+
+`batched_jacobi.jl` is loaded by `small_eigen.jl`. It uses one independent
+CUDA block per matrix, sharing the compact tile schedule across the batch.
+Input layout is `n × n × batch`; output layouts are `k × batch` and
+`length(rows) × k × batch`. The workspace has separate status and output
+storage for every point. It preserves the input and never mixes matrices.
+
+```julia
+ws = SmallTEEigen.BatchJacobiWorkspace(81, 19, 32:50, size(A_batch, 3))
+values, vectors = SmallTEEigen.jacobi_batch!(ws, A_batch)
+SmallTEEigen.check_batch_convergence(ws) # one transfer checks every point
+```
+
+The checked allocating alternative is `jacobi_batch(A_batch, k, rows)`.
+The same matrix-size, row-count, symmetry and precision restrictions apply
+as in the single-matrix experiment. A batch improves throughput by running
+independent matrices concurrently; its time divided by batch size is not
+the latency of a single isolated eigensolve.
+
+Davidson can instead reuse full `n × (k+2)` Ritz vectors from the previous
+point. It augments them with fresh low-diagonal directions and performs CGS2
+again. The scan executes one kernel per point in stream order, not one
+concurrent block per point. Warm continuation therefore remains sequential.
+
+```julia
+ws = PartialTEEigen.DavidsonScanWorkspace(81, 11, size(A_batch, 3))
+PartialTEEigen.davidson_scan!(ws, A_batch; warm=true, restart_interval=16)
+info = PartialTEEigen.check_davidson_scan(ws)
+# info rows: status, iteration count, whether a valid warm seed was used
+```
+
+Every scan resets history, starts cold at point 1, and starts cold again at
+points 17, 33, etc. A failed solve invalidates its seed, so the next point
+starts cold. Failed output points cause the checked interface to throw;
+they are not silently replaced or accepted. For manually ordered individual
+calls, use `davidson!(ws, A; warm_start=true)` and `reset_davidson!(ws)` when
+starting a new sweep. Workspaces must not be shared across concurrent calls.
+Warm starts and periodic restarts are heuristics, not a proof that all
+globally lowest modes were found. Validate new parameter regimes against a
+trusted lowest-spectrum reference. The prototype still supports only k<=11.
+
+`te_scan.jl` connects both experiments to complete TE wavelength/angle scans:
+
+```julia
+include("rcwa_CUDA.jl")
+include("experimental/small_eigen.jl")
+include("experimental/partial_eigen.jl")
+include("experimental/cpu_scan.jl")
+include("experimental/te_scan.jl")
+
+wavelengths = collect(range(.68f0, .74f0; length=128))
+angles = fill(.11f0, length(wavelengths))
+DR, DT = fast_rcwa_TE_scan(1f0, .37f0, .21f0, 1.65f0, 1.1f0,
+    1f0, 1.2f0, wavelengths, angles, 40, 9; backend=:jacobi)
+# DR and DT: (2Nc+1) × number of points, on the GPU.
+```
+
+Other backends are `:cpu` (the scan default), `:davidson_cold`, and
+`:davidson_warm`. Wavelength and angle vectors contain paired points, not
+a Cartesian product. Other physical parameters are fixed for the sweep.
+The wrapper assembles matrices on the GPU, checks all point statuses, then
+performs existing RCWA propagation for each point. Propagation is not yet
+batched. `fast_rcwa_TE(...; modes=(values, vectors))` permits precomputed
+lowest eigenvalues and the selected central rows; callers must ensure that
+these modes belong to the same physical parameters. The ordinary call
+without `modes` still uses the original MKL path.
+
+CPU batching uses independent Julia tasks and reusable task-local matrix
+buffers. Start Julia with `--threads=16` for the comparison. Set BLAS threads
+outside concurrent tasks, typically `BLAS.set_num_threads(1)` with
+`workers=8` or `workers=16`. The scan functions do not alter this global
+setting. CPU comparison timings include bulk downloads/uploads when GPU
+input/output is required.
+
+```text
+julia --threads=16 test/scan_eigen.jl
+julia test/partial_eigen.jl
+julia --threads=16 benchmarks/scan_eigen.jl
+julia --threads=16 benchmarks/scan_eigen.jl --confirm
+```
+
+See [the scan measurements](../benchmarks/REPORT_SCAN_EIGEN.md) for accuracy,
+whole-sweep timing, CPU threading comparisons, and remaining limitations.

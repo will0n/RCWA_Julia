@@ -201,24 +201,30 @@ end
 
 function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
     n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32, Nc::Int32;
-    eigensolver=_te_cpu_modes)
+    eigensolver=_te_cpu_modes, modes=nothing)
 
     #M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
     #EYE = CuArray(Matrix(I, M, M))
     k0 = 2f0*Float32(pi)/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
     orders = CuArray(collect(-N:N))
     kx0, step = n1*sin(θ), λ/p
     kx = @. kx0 - orders*step
     kx_2a = kx.^2
-    KX_2 = Diagonal(kx_2a)
-    A = KX_2 - E
-    #qsqr,w = eigen(Symmetric(Array(A)));
     M = 2*Nc+1 #total number of diffraction orders
-    qsqr,w = eigensolver(A, M, (ind0-Nc):(ind0+Nc))
+    # A supplied mode pair must belong to these same physical parameters.
+    # Parameter-scan callers can assemble and solve all matrices in one batch.
+    qsqr,w = if isnothing(modes)
+        eps0 = nr^2*f + ng^2*(1-f)
+        Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
+        E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
+        A = Diagonal(kx_2a) - E
+        eigensolver(A, M, (ind0-Nc):(ind0+Nc))
+    else
+        length(modes[1]) == M && size(modes[2]) == (M,M) ||
+            throw(DimensionMismatch("expected $M values and a $M by $M mode matrix"))
+        modes
+    end
     #display(Array(-qsqr)[1:3])
     q = sqrt.(complex.(qsqr))
     #display(q)

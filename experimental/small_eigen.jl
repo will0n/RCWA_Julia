@@ -13,14 +13,14 @@ Input must be finite, symmetric Float32; both triangles are read.
 struct JacobiWorkspace{N,R}
     values::CuVector{Float32}
     vectors::CuMatrix{Float32}
-    info::CuVector{Int32} # 0 = converged, 1 = iteration limit; second entry = sweeps
+    info::CuVector{Int32} # 0 = converged, 1 = iteration limit, 2 = nonfinite input; then sweeps
     firstrow::Int32
     threads::Int
     tiles::CuMatrix{Int32}
     compact::Bool
 end
 
-function JacobiWorkspace(n::Integer, k::Integer, rows::UnitRange; threads=256, compact=false)
+function jacobi_tiles(n::Integer,k::Integer,rows::UnitRange;threads=256,compact=false)
     1 <= n <= 81 || throw(ArgumentError("experimental solver supports 1 <= n <= 81"))
     1 <= k <= n || throw(ArgumentError("expected 1 <= k <= n"))
     1 <= first(rows) <= last(rows) <= n || throw(ArgumentError("invalid eigenvector rows"))
@@ -37,6 +37,11 @@ function JacobiWorkspace(n::Integer, k::Integer, rows::UnitRange; threads=256, c
             tiles[:,index] .= (rp,cp)
         end
     end
+    return tiles
+end
+
+function JacobiWorkspace(n::Integer, k::Integer, rows::UnitRange; threads=256, compact=false)
+    tiles = jacobi_tiles(n,k,rows;threads=threads,compact=compact)
     JacobiWorkspace{Int(n),length(rows)}(CUDA.zeros(Float32,k),
         CUDA.zeros(Float32,length(rows),k), CUDA.zeros(Int32,2), Int32(first(rows)),threads,
         CuArray(tiles),compact)
@@ -62,8 +67,19 @@ function jacobi_kernel!(values, vectors, info, input, firstrow, tol, max_sweeps,
     n,r,one = Int32(N),Int32(R),Int32(1)
     padded = isodd(N) ? n+one : n
     npairs, ring = padded÷Int32(2), padded-one
+    finite_input = true
     for idx in tid:nt:n*n
-        @inbounds A[idx] = input[idx]
+        @inbounds value = input[idx]
+        finite_input &= isfinite(value)
+        @inbounds A[idx] = value
+    end
+    # A NaN off-diagonal would otherwise bypass abs(b)>tol and be zeroed by
+    # a later tile update, falsely appearing to converge. Check every element.
+    if sync_threads_and(finite_input) == 0
+        if tid == one
+            @inbounds info[1],info[2] = Int32(2),Int32(0)
+        end
+        return
     end
     for idx in tid:nt:r*n
         row, col = (idx-one)%r+one,(idx-one)÷r+one
@@ -206,5 +222,7 @@ function jacobi(A::CuMatrix{Float32}, k::Integer, rows::UnitRange; compact=false
     check_convergence(ws)
     return ws.values,ws.vectors
 end
+
+include("batched_jacobi.jl")
 
 end

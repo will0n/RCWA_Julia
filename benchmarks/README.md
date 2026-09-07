@@ -50,3 +50,20 @@ CUDA 内存池保持开启。记录墙钟耗时的中位数及 p10/p90；加速�
 `fp64_max_abs_error` 是相对独立 Float64 CPU 参考的最大绝对差；
 `energy_error` 是 `abs(sum(DR)+sum(DT)-1)`。
 fast 方法存在模态截断近似，能量误差也包含该近似的影响。
+
+参数扫描实验单独运行：
+
+```powershell
+julia --threads=16 test/scan_eigen.jl
+julia test/partial_eigen.jl
+julia --threads=16 benchmarks/scan_eigen.jl
+julia --threads=16 benchmarks/scan_eigen.jl --confirm
+```
+
+扫描基准写入 `results_scan_eigen/` 和 `results_scan_eigen_confirm/`，
+比较批量 compact Jacobi、Davidson 冷/热启动，以及不同 Julia/MKL 线程配置。
+`eigen` 行测量预组装矩阵的整个批次；`rcwa` 行包含矩阵组装、分解和后续传播。
+CPU `reuse` 从主存输入到主存输出，`roundtrip` 包含整批下载和上传。
+每批耗时除以点数只是吞吐指标，不能作为孤立单次调用延迟。
+精度逐点对照同一 Float32 矩阵的 Float64 最低谱，CPU 基线超出实验门槛的
+点也保留在 `accuracy.csv`，不静默移除。详见 [扫描报告](REPORT_SCAN_EIGEN.md)。

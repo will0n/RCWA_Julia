@@ -49,5 +49,6 @@ function syevdx(A::CuMatrix{Float32},k::Integer,rows::UnitRange)
 end
 
 include("davidson.jl")
+include("davidson_scan.jl")
 
 end
