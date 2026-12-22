@@ -1,0 +1,25 @@
+┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
+│ This is unexpected; please file an issue.
+└ @ CUDA <julia-depot>/packages/CUDA/OnIOF/src/initialization.jl:152
+fast_rcwa_TE Nc=0 baseline=3.478 ms optimized=3.174 ms speedup=1.10x
+fast_rcwa_TE Nc=1 baseline=3.619 ms optimized=3.103 ms speedup=1.17x
+fast_rcwa_TE Nc=2 baseline=3.043 ms optimized=2.758 ms speedup=1.10x
+fast_rcwa_TE Nc=3 baseline=2.366 ms optimized=1.993 ms speedup=1.19x
+fast_rcwa_TE Nc=4 baseline=2.491 ms optimized=2.100 ms speedup=1.19x
+fast_rcwa_TE Nc=5 baseline=2.340 ms optimized=1.683 ms speedup=1.39x
+fast_rcwa_TE Nc=6 baseline=2.019 ms optimized=1.630 ms speedup=1.24x
+fast_rcwa_TE Nc=7 baseline=2.171 ms optimized=1.832 ms speedup=1.19x
+fast_rcwa_TE Nc=8 baseline=2.348 ms optimized=1.903 ms speedup=1.23x
+fast_rcwa_TE Nc=9 baseline=2.359 ms optimized=1.718 ms speedup=1.37x
+fast_rcwa_TM Nc=0 baseline=8.741 ms optimized=7.271 ms speedup=1.20x
+fast_rcwa_TM Nc=1 baseline=7.330 ms optimized=6.368 ms speedup=1.15x
+fast_rcwa_TM Nc=2 baseline=7.090 ms optimized=6.210 ms speedup=1.14x
+fast_rcwa_TM Nc=3 baseline=7.010 ms optimized=5.849 ms speedup=1.20x
+fast_rcwa_TM Nc=4 baseline=7.034 ms optimized=5.902 ms speedup=1.19x
+fast_rcwa_TM Nc=5 baseline=7.072 ms optimized=5.841 ms speedup=1.21x
+fast_rcwa_TM Nc=6 baseline=7.517 ms optimized=6.068 ms speedup=1.24x
+fast_rcwa_TM Nc=7 baseline=7.363 ms optimized=5.978 ms speedup=1.23x
+fast_rcwa_TM Nc=8 baseline=7.328 ms optimized=6.248 ms speedup=1.17x
+fast_rcwa_TM Nc=9 baseline=7.107 ms optimized=6.325 ms speedup=1.12x
+Test Summary:                | Pass  Total   Time
+N=40 small Nc GPU validation |  240    240  31.2s

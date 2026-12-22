@@ -1,0 +1,40 @@
+┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
+│ This is unexpected; please file an issue.
+└ @ CUDA <julia-depot>/packages/CUDA/OnIOF/src/initialization.jl:152
+accuracy delta=1.8103314545214744e-5 residual=1.8117075749326116e-5 orth=1.0382351275694168e-5 sweeps=4
+Nc=1
+cpu_partial: 140.800 us [116.240, 206.970]
+cpu_inplace: 132.200 us [113.010, 181.330]
+cpu_roundtrip: 212.270 us [180.260, 296.490]
+gpu_dc: 1777.060 us [1712.910, 1927.770]
+library_jacobi_reuse: 705.270 us [681.150, 783.110]
+custom_reuse: 413.490 us [406.310, 459.850]
+custom_checked_allocating: 455.430 us [442.050, 577.100]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=3.4224455673914633e-6
+cpu_default: 1003.950 us [884.980, 1192.800]
+custom_checked: 1209.200 us [1175.040, 1436.660]
+Nc=5
+cpu_partial: 213.090 us [173.250, 264.250]
+cpu_inplace: 191.490 us [167.250, 246.730]
+cpu_roundtrip: 277.310 us [227.710, 336.150]
+gpu_dc: 1770.560 us [1714.890, 1934.760]
+library_jacobi_reuse: 699.370 us [680.720, 785.660]
+custom_reuse: 443.130 us [435.290, 546.330]
+custom_checked_allocating: 483.570 us [472.030, 569.840]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=3.152351441571e-5
+cpu_default: 1008.130 us [941.950, 1079.170]
+custom_checked: 1189.160 us [1158.170, 1256.250]
+Nc=9
+cpu_partial: 276.340 us [242.180, 332.770]
+cpu_inplace: 272.860 us [245.350, 322.360]
+cpu_roundtrip: 328.990 us [294.180, 385.720]
+gpu_dc: 1753.430 us [1727.210, 1803.030]
+library_jacobi_reuse: 693.390 us [678.820, 734.290]
+custom_reuse: 479.130 us [472.180, 489.110]
+custom_checked_allocating: 515.260 us [505.730, 530.040]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=0.00010965604892021474
+cpu_default: 1158.790 us [1074.530, 1287.220]
+custom_checked: 1369.400 us [1251.330, 1501.630]

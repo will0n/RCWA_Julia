@@ -1,0 +1,19 @@
+┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
+│ This is unexpected; please file an issue.
+└ @ CUDA <julia-depot>/packages/CUDA/OnIOF/src/initialization.jl:152
+Test Summary:        | Pass  Total  Time
+Outgoing square root |    3      3  0.2s
+Test Summary:                      | Pass  Total   Time
+RCWA CUDA versus Float64 reference |  160    160  29.4s
+Test Summary:                                         | Pass  Total  Time
+Batched Jacobi independent points and full eigenpairs |  654    654  5.0s
+Test Summary:                      | Pass  Total  Time
+Batched status isolation and reuse |   16     16  0.7s
+Test Summary:                                       | Pass  Total  Time
+Davidson parameter continuation and lowest spectrum | 1648   1648  5.8s
+Test Summary:                            | Pass  Total  Time
+GPU scan assembly and complete RCWA scan |  279    279  3.9s
+Test Summary:                                   | Pass  Total  Time
+Davidson bad seeds, failure recovery, and reset |   88     88  3.5s
+Test Summary:                                    | Pass  Total  Time
+CPU scan worker consistency and buffer contracts |  113    113  0.2s

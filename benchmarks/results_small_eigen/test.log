@@ -1,0 +1,101 @@
+┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
+│ This is unexpected; please file an issue.
+└ @ CUDA <julia-depot>/packages/CUDA/OnIOF/src/initialization.jl:152
+Test Summary:        | Pass  Total  Time
+Outgoing square root |    3      3  0.1s
+Test Summary:                      | Pass  Total   Time
+RCWA CUDA versus Float64 reference |  160    160  23.0s
+eigen oblique delta=1.8103314545214744e-5 residual=1.8117075749326116e-5 orth=1.0382351275694168e-5 sweeps=4
+eigen normal delta=1.8970146030028445e-5 residual=1.903736842245923e-5 orth=1.3410467016471035e-5 sweeps=4
+eigen high_contrast delta=2.412076308644373e-5 residual=2.6908471739726787e-5 orth=2.339843580121196e-5 sweeps=5
+eigen uniform delta=0.0 residual=0.0 orth=0.0 sweeps=1
+eigen small delta=9.93803801030424e-7 residual=1.0005966725675167e-6 orth=1.8289301551787699e-6 sweeps=4
+eigen scalar delta=0.0 residual=0.0 orth=0.0 sweeps=1
+eigen random_8 delta=9.615427698506096e-7 residual=1.2919961939892489e-6 orth=1.3352980544679149e-6 sweeps=4
+eigen random_17 delta=1.0376799410849458e-6 residual=2.374155573396244e-6 orth=6.666140918949753e-6 sweeps=6
+eigen random_81 delta=9.627915945387144e-6 residual=1.5957112556243968e-5 orth=5.241298584885162e-5 sweeps=7
+Test Summary:                | Pass  Total  Time
+Small CUDA Jacobi eigenpairs |   69     69  4.6s
+nonuniform cutoff wavelength=1.1946926
+rcwa oblique Nc=0 reference_delta=7.009575631045095e-8 cpu_delta=1.6093254e-6
+rcwa oblique Nc=1 reference_delta=4.935105705206055e-7 cpu_delta=1.23381615e-5
+rcwa oblique Nc=2 reference_delta=5.198482246893121e-7 cpu_delta=1.2069941e-5
+rcwa oblique Nc=3 reference_delta=6.503052540907106e-7 cpu_delta=7.4356794e-6
+rcwa oblique Nc=4 reference_delta=3.714225734613441e-7 cpu_delta=3.129244e-5
+rcwa oblique Nc=5 reference_delta=5.108759609795399e-7 cpu_delta=1.1429191e-5
+rcwa oblique Nc=6 reference_delta=6.539287357165691e-7 cpu_delta=1.835823e-5
+rcwa oblique Nc=7 reference_delta=4.1919877361018543e-7 cpu_delta=9.506941e-6
+rcwa oblique Nc=8 reference_delta=5.026224209059293e-7 cpu_delta=2.515316e-5
+rcwa oblique Nc=9 reference_delta=3.5381531440781266e-7 cpu_delta=1.1406839e-5
+rcwa normal Nc=0 reference_delta=5.109184848528514e-7 cpu_delta=1.7881393e-7
+rcwa normal Nc=1 reference_delta=7.477028970415134e-7 cpu_delta=2.6106834e-5
+rcwa normal Nc=2 reference_delta=8.836559075575678e-7 cpu_delta=2.8252602e-5
+rcwa normal Nc=3 reference_delta=8.650231547724374e-7 cpu_delta=2.5451183e-5
+rcwa normal Nc=4 reference_delta=8.606764577701043e-7 cpu_delta=2.1457672e-5
+rcwa normal Nc=5 reference_delta=8.597979206381723e-7 cpu_delta=2.9981136e-5
+rcwa normal Nc=6 reference_delta=7.565479590576629e-7 cpu_delta=2.2768974e-5
+rcwa normal Nc=7 reference_delta=9.537359594302686e-7 cpu_delta=3.4689903e-5
+rcwa normal Nc=8 reference_delta=8.579935016905793e-7 cpu_delta=1.5377998e-5
+rcwa normal Nc=9 reference_delta=8.036962700908035e-7 cpu_delta=3.1352043e-5
+rcwa high_contrast Nc=0 reference_delta=4.670092885739052e-7 cpu_delta=4.053116e-6
+rcwa high_contrast Nc=1 reference_delta=2.5395032449804233e-5 cpu_delta=0.00013685226
+rcwa high_contrast Nc=2 reference_delta=7.397319906621291e-6 cpu_delta=7.557869e-5
+rcwa high_contrast Nc=3 reference_delta=1.8450707779782416e-5 cpu_delta=0.00017091632
+rcwa high_contrast Nc=4 reference_delta=6.820653832839696e-7 cpu_delta=3.1858683e-5
+rcwa high_contrast Nc=5 reference_delta=4.869694209819198e-7 cpu_delta=1.7404556e-5
+rcwa high_contrast Nc=6 reference_delta=8.706361495636195e-7 cpu_delta=1.1742115e-5
+rcwa high_contrast Nc=7 reference_delta=7.7093354933222e-7 cpu_delta=1.32620335e-5
+rcwa high_contrast Nc=8 reference_delta=8.26519425511929e-7 cpu_delta=1.0058284e-5
+rcwa high_contrast Nc=9 reference_delta=8.808048123087886e-7 cpu_delta=2.5779009e-5
+rcwa uniform Nc=0 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=1 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=2 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=3 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=4 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=5 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=6 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=7 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=8 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa uniform Nc=9 reference_delta=2.6580851741897504e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=0 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=1 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=2 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=3 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=4 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=5 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=6 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=7 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=8 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_below Nc=9 reference_delta=7.523351064353534e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=0 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=1 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=2 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=3 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=4 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=5 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=6 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=7 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=8 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa near_cutoff_above Nc=9 reference_delta=1.5628866312233924e-8 cpu_delta=0.0
+rcwa grating_cutoff_below Nc=0 reference_delta=2.473567578542557e-7 cpu_delta=1.3232231e-5
+rcwa grating_cutoff_below Nc=1 reference_delta=2.814989359389841e-7 cpu_delta=5.505979e-5
+rcwa grating_cutoff_below Nc=2 reference_delta=1.828818763371931e-7 cpu_delta=4.5612454e-5
+rcwa grating_cutoff_below Nc=3 reference_delta=2.9065585505083646e-7 cpu_delta=6.41346e-5
+rcwa grating_cutoff_below Nc=4 reference_delta=1.5154680910178797e-7 cpu_delta=3.8295984e-5
+rcwa grating_cutoff_below Nc=5 reference_delta=2.5441043383089834e-7 cpu_delta=3.412366e-5
+rcwa grating_cutoff_below Nc=6 reference_delta=1.6939905944646227e-7 cpu_delta=6.9990754e-5
+rcwa grating_cutoff_below Nc=7 reference_delta=1.4012576243782604e-7 cpu_delta=8.645654e-5
+rcwa grating_cutoff_below Nc=8 reference_delta=1.2030608351198957e-7 cpu_delta=4.0069222e-5
+rcwa grating_cutoff_below Nc=9 reference_delta=1.2860170339745736e-7 cpu_delta=4.7773123e-5
+rcwa grating_cutoff_above Nc=0 reference_delta=7.82188559478314e-8 cpu_delta=4.0903687e-6
+rcwa grating_cutoff_above Nc=1 reference_delta=1.5897834471090277e-7 cpu_delta=3.567338e-5
+rcwa grating_cutoff_above Nc=2 reference_delta=2.4011412114166575e-7 cpu_delta=4.4241548e-5
+rcwa grating_cutoff_above Nc=3 reference_delta=3.082598141190829e-7 cpu_delta=4.0233135e-5
+rcwa grating_cutoff_above Nc=4 reference_delta=2.9648319299635517e-7 cpu_delta=8.672476e-5
+rcwa grating_cutoff_above Nc=5 reference_delta=5.24478713237464e-7 cpu_delta=1.898408e-5
+rcwa grating_cutoff_above Nc=6 reference_delta=1.8652110134187438e-7 cpu_delta=9.149313e-5
+rcwa grating_cutoff_above Nc=7 reference_delta=1.3686905861454157e-7 cpu_delta=4.1604042e-5
+rcwa grating_cutoff_above Nc=8 reference_delta=1.2643210101082047e-7 cpu_delta=0.00010317564
+rcwa grating_cutoff_above Nc=9 reference_delta=3.4276450000536585e-7 cpu_delta=6.0617924e-5
+Test Summary:                      | Pass  Total  Time
+RCWA with experimental eigensolver |  401    401  3.8s

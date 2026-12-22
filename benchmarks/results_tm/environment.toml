@@ -1,0 +1,26 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+gpu = "NVIDIA GeForce RTX 4070"
+precision = "Old Float32; new shared material coefficients Float64; MKL symmetric eigensolve Float64, GPU Jacobi Float32; all propagation ComplexF32."
+parameters = "p=1,f=.37,d=.21,nr=1.65,ng=1.1,n1=1,n2=1.2; wavelength .68-.74 at theta=.11, angle .08-.14 at wavelength=.71, single (.71,.11)"
+threads = 16
+N = 40
+accuracy = "Each discretization is compared with its own Float64 reference. Only strict methods are compared with the old implementation."
+cuda = "5.11.3"
+blas_threads = 1
+timing = "Randomized interleaved synchronized wall time, including assembly, eigensolve and propagation. CPU and GPU outputs remain on GPU."
+baseline_commit = "e1dbd3c"
+warmups = 3
+workers = 16
+julia = "1.12.5"
+samples = 9
+
+[sha256]
+"test/tm_reference.jl" = "fbf989d0752420ff2fe7b6ccd79c0571b8e3ec587c6ed85ff1fd5e32ebef90ae"
+"experimental/tm_scan.jl" = "554c777021b4ae41b55f765c90c52550a08eb7c6e77fae7282310a83ae3f7797"
+"benchmarks/tm.jl" = "6ebf0bdcf09a953386f284041066a083eb9bc2130027fe623b93745419e5e937"
+"experimental/small_eigen.jl" = "1fcea69e7dc94985ac33eadc0c85c5701e845a4d4967d888de2ac476a7bac450"
+"benchmarks/pointwise_tm.jl" = "9e3109f269c858b6425314c113f147f19576d803cba09c47045d3869662cfce8"
+"rcwa_CUDA.jl" = "5ab75097b0bb70efd9cf26d9c4537b3ce02a963e5d9b378c31841b2ad5fe7ec2"
+"experimental/batched_jacobi.jl" = "6172ad52f7f09d9c82a081c18f7ad1f7f1e7d83634a59d6c6858950ce6f382eb"
+"experimental/te_scan.jl" = "22b1eeb9ce25443db8165b9b6c7646a402cb5baec8632897d454af412e256a3c"
+"te_propagation_kernels.jl" = "162b85fca7bfc71dca664f204e46ad1dd35c67dcdba9d7349165d2e78e26d271"

@@ -1,0 +1,26 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+gpu = "NVIDIA GeForce RTX 4070"
+parameters = "p=1, f=.37, d=.21, nr=1.65, ng=1.1, n1=1, n2=1.2. Wavelength .68-.74 at angle .11, angle .08-.14 at wavelength .71. Single point (.71,.11)."
+threads = 16
+N = 40
+cuda = "5.11.3"
+blas_threads = 1
+timing = "Randomized interleaved wall time, synchronized after each call. Inputs and precomputed modes prepared outside propagation-only timing. Full scans include assembly and eigensolve. Each backend is paired with its own baseline."
+baseline_commit = "e1dbd3c"
+warmups = 3
+workers = 16
+julia = "1.12.5"
+samples = 9
+
+[sha256]
+"benchmarks/propagation.jl" = "54ce407515441b116c8f7b6c5a3ec5630f5a5b92026684f3e12c471a92798765"
+"experimental/small_eigen.jl" = "d9f52f331c7185fdf1ad482aec78825e0673340914816543e50a255fd6402d21"
+"experimental/batched_jacobi.jl" = "d7ff871c35104c2f9263f42478f25a059d95876099ecd530f5c4e6d6f62865c7"
+"experimental/te_scan.jl" = "5a4ddb490f7d7b3a9ccb912d2fb7186e0a0fe7f1bb76672cda3b6c5fd127378a"
+"test/reference_rcwa.jl" = "e40e2870681896c8991266444faa28b01ed56dc0c11570dd74436258c1ff59dc"
+"experimental/cpu_scan.jl" = "a8eb61eac5ec7d0b5746da6f7fb992dab0353faf5d1753cf02304a60c23b0649"
+"experimental/ipt_kernel.jl" = "0f786ff3b0d514c89176f9c06d364f5a5cce49c9b5613579faf45a55809e5ada"
+"experimental/ipt.jl" = "82eb8b9f0766b9726cfe665ef976f8910e35a7ed95bd5c6fb02cedd6c0a63490"
+"rcwa_CUDA.jl" = "508a9a603a6307bd212984ac8c400b4bdf5a1af8306fa9673ddecdc9493f3522"
+"te_propagation_kernels.jl" = "13bb60fa5a35dd9a7e89dce5be794647c96220a629e1ba7b7bb8565551d4dd11"
+"benchmarks/pointwise_te.jl" = "8046c561e821afa1d7cf00f9a45538ecb58c495c13266fdb49ad63f1376c8a03"

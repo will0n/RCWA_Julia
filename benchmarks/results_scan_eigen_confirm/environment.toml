@@ -1,0 +1,22 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+gpu = "NVIDIA GeForce RTX 4070"
+parameters = "p=1 f=.37 d=.21 nr=1.65 ng=1.1 n1=1 n2=1.2; wavelength scan .68:.74 at theta .11; angle scan .08:.14 at wavelength .71"
+N = 40
+cuda = "5.9.0"
+timing = "Randomized interleaved wall time; synchronize after entire job, not per eigen point. Includes final status check for GPU checked jobs. BLAS changes, pre-call GC/sync, compilation excluded. CPU pure uses host input; roundtrip has bulk GPU-to-CPU input and bulk output upload. Output reuse jobs reuse output storage. Warm history reset each sample. Whole RCWA includes assembly, allocating checked eigensolver, mode cropping and sequential propagation; output DR/DT remains on GPU. GPU clocks not locked."
+warmups = 5
+restart_interval = 16
+julia_threads = 16
+julia = "1.12.5"
+samples = 21
+unit = "microseconds per complete batch"
+
+[sha256]
+"benchmarks/scan_eigen.jl" = "cbb8a71465f1bbc853072b781523f841e5782d01c06177935e5569c6f3ceae6c"
+"experimental/davidson_scan.jl" = "24b48c250bbb51a116a21b1df839bfe813e38e8363bcc259bb3ae5d0c3689d45"
+"experimental/cpu_scan.jl" = "7c6d59126573583a4bb3c1a44d62e532b57001669e9127b2c164226584b92654"
+"experimental/small_eigen.jl" = "40987d0f6234c144b2a6639578c990d5a1b1fa8f6769ba9c3471c37634cf31cb"
+"experimental/batched_jacobi.jl" = "7189e0c983a39aa439bfbf9f4f8d19ef64fcbe8646521e2b3f43b6191eced82e"
+"rcwa_CUDA.jl" = "66d7a5d181a4264419102d8dc9f7f82066f8cb88ad47a32229f7f776b6cdb825"
+"experimental/davidson.jl" = "b9a245626d213e288e786fd1c9dd1f557b4139a40c0d60254df47730684b50cf"
+"experimental/te_scan.jl" = "0fa3886f14edb1c8b110857acb610c33045a81e452d6371609dc2e5a63e00233"

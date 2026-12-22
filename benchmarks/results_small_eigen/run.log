@@ -1,0 +1,124 @@
+┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
+│ This is unexpected; please file an issue.
+└ @ CUDA <julia-depot>/packages/CUDA/OnIOF/src/initialization.jl:152
+accuracy delta=1.8103314545214744e-5 residual=1.8117075749326116e-5 orth=1.0382351275694168e-5 sweeps=4
+Nc=0
+cpu_partial: 133.400 us [118.500, 188.100]
+cpu_inplace: 145.600 us [114.200, 244.700]
+cpu_roundtrip: 236.500 us [198.100, 861.200]
+gpu_dc: 1848.800 us [1763.100, 8371.600]
+library_jacobi_reuse: 931.400 us [710.900, 4362.600]
+custom_reuse: 494.800 us [479.800, 5552.100]
+custom_checked_allocating: 540.600 us [502.800, 5647.600]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=3.422445665979268e-6
+cpu_default: 2417.400 us [1875.400, 3161.500]
+custom_checked: 5342.700 us [4915.000, 7960.300]
+Nc=1
+cpu_partial: 200.600 us [134.900, 280.400]
+cpu_inplace: 167.800 us [136.900, 288.000]
+cpu_roundtrip: 627.900 us [275.900, 826.100]
+gpu_dc: 3870.800 us [3577.600, 4576.200]
+library_jacobi_reuse: 1885.700 us [1721.300, 2829.000]
+custom_reuse: 1750.800 us [1489.000, 2512.700]
+custom_checked_allocating: 2014.900 us [1416.000, 2563.600]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=3.4224455673914633e-6
+cpu_default: 1514.700 us [1183.800, 1931.400]
+custom_checked: 2240.700 us [2012.200, 2417.800]
+Nc=2
+cpu_partial: 180.600 us [152.600, 311.400]
+cpu_inplace: 162.200 us [144.600, 202.500]
+cpu_roundtrip: 277.800 us [238.700, 356.400]
+gpu_dc: 2703.200 us [2583.000, 2854.400]
+library_jacobi_reuse: 1181.200 us [1133.200, 1243.700]
+custom_reuse: 960.100 us [950.400, 1035.500]
+custom_checked_allocating: 1009.500 us [981.100, 1108.700]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=3.4224456735287845e-6
+cpu_default: 1105.600 us [1034.700, 1265.100]
+custom_checked: 1675.000 us [1640.600, 1787.000]
+Nc=3
+cpu_partial: 205.100 us [162.600, 265.500]
+cpu_inplace: 207.500 us [166.100, 255.700]
+cpu_roundtrip: 324.800 us [274.300, 572.000]
+gpu_dc: 2658.200 us [2482.100, 5247.900]
+library_jacobi_reuse: 1142.500 us [1020.100, 2541.700]
+custom_reuse: 843.600 us [677.700, 875.700]
+custom_checked_allocating: 895.400 us [872.700, 2564.000]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=4.635825967103102e-6
+cpu_default: 1144.300 us [1065.800, 2025.300]
+custom_checked: 1529.700 us [1490.600, 2770.600]
+Nc=4
+cpu_partial: 205.400 us [173.500, 269.200]
+cpu_inplace: 202.400 us [184.300, 260.900]
+cpu_roundtrip: 313.800 us [270.500, 391.200]
+gpu_dc: 2284.600 us [2205.700, 2423.100]
+library_jacobi_reuse: 887.800 us [857.400, 970.400]
+custom_reuse: 617.200 us [610.800, 627.700]
+custom_checked_allocating: 659.100 us [638.300, 678.200]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=2.03323957812529e-5
+cpu_default: 1222.000 us [1110.500, 1312.200]
+custom_checked: 1548.800 us [1481.100, 1642.200]
+Nc=5
+cpu_partial: 251.800 us [213.000, 353.700]
+cpu_inplace: 240.700 us [205.900, 343.900]
+cpu_roundtrip: 426.400 us [335.900, 666.100]
+gpu_dc: 2469.300 us [2338.000, 2781.700]
+library_jacobi_reuse: 1010.500 us [912.600, 1383.200]
+custom_reuse: 634.600 us [616.200, 1021.900]
+custom_checked_allocating: 683.800 us [656.400, 1004.900]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=3.152351441571e-5
+cpu_default: 1180.000 us [1094.500, 1545.200]
+custom_checked: 1511.400 us [1408.500, 1651.700]
+Nc=6
+cpu_partial: 313.200 us [230.100, 390.300]
+cpu_inplace: 277.800 us [224.200, 389.300]
+cpu_roundtrip: 692.600 us [347.300, 809.000]
+gpu_dc: 2830.300 us [2404.400, 3257.700]
+library_jacobi_reuse: 1359.000 us [1060.000, 1473.400]
+custom_reuse: 1124.500 us [772.200, 1162.600]
+custom_checked_allocating: 1151.500 us [831.800, 1238.100]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=3.781413058590033e-5
+cpu_default: 1957.500 us [1723.200, 2569.600]
+custom_checked: 2094.700 us [1877.700, 2756.800]
+Nc=7
+cpu_partial: 352.200 us [249.800, 476.100]
+cpu_inplace: 319.300 us [244.200, 414.900]
+cpu_roundtrip: 654.100 us [382.800, 852.500]
+gpu_dc: 2890.300 us [2571.500, 4653.500]
+library_jacobi_reuse: 1410.600 us [1158.900, 2204.100]
+custom_reuse: 1009.300 us [975.000, 2286.400]
+custom_checked_allocating: 1108.900 us [1012.200, 2686.700]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=6.668932685016671e-5
+cpu_default: 1938.500 us [1390.700, 2951.500]
+custom_checked: 1987.900 us [1765.900, 3595.700]
+Nc=8
+cpu_partial: 301.100 us [243.100, 414.700]
+cpu_inplace: 298.000 us [245.700, 382.600]
+cpu_roundtrip: 488.100 us [373.800, 863.100]
+gpu_dc: 2492.500 us [2271.100, 2775.600]
+library_jacobi_reuse: 970.700 us [926.000, 1576.400]
+custom_reuse: 747.300 us [714.100, 1061.100]
+custom_checked_allocating: 805.100 us [742.400, 1106.900]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=8.741393056155289e-5
+cpu_default: 1227.700 us [1149.500, 1475.100]
+custom_checked: 1601.600 us [1555.300, 2044.400]
+Nc=9
+cpu_partial: 313.300 us [260.300, 397.200]
+cpu_inplace: 338.900 us [271.800, 449.500]
+cpu_roundtrip: 447.300 us [381.800, 904.400]
+gpu_dc: 2451.600 us [2272.400, 2671.400]
+library_jacobi_reuse: 967.900 us [923.300, 1467.400]
+custom_reuse: 733.600 us [721.600, 1076.800]
+custom_checked_allocating: 782.600 us [757.500, 1132.600]
+custom info=Int32[0, 4] library info=Int32[0]
+library low eigenvalue error=0.00010965604892021474
+cpu_default: 1286.100 us [1195.100, 1494.800]
+custom_checked: 1657.100 us [1579.200, 1776.100]

@@ -1,0 +1,19 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+Nc = [1, 3, 5, 9]
+gpu = "NVIDIA GeForce RTX 4070"
+davidson_residual_tolerance = 2.0e-5
+parameters = "p=1, f=.37, nr=1.65, ng=1.1, n1=1, n2=1.2, d=.21, wavelength=.71, theta=.11"
+threads = 4
+N = 40
+jacobi_sha256 = "781189e6db75b69a1fd525d7859a668b9a1c1763e69098ec407bc418f451f170"
+cuda = "5.9.0"
+timing = "Randomized interleaved synchronized wall time. Every GPU call is synchronized, including within repeats. Assembly, pre-call GC and synchronization excluded. Reuse jobs omit host status checking; checked jobs include allocation, cropping and status checking. No clock locking. All starts are cold eigensolver starts, not warmed eigenvectors."
+warmups = 5
+davidson_k_limit = 11
+precision_gate = "value error <1e-4, full absolute eigenpair residual <2e-4, orthogonality <2e-4"
+julia = "1.12.5"
+repeats = 10
+davidson_sha256 = "9d63c83a25029666da3c821c799d09e71bffd3a3d000ff4ddbe0d894fef01d3c"
+samples = 31
+unit = "microseconds"
+davidson_maxiter = 40

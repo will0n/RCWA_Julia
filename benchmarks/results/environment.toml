@@ -1,0 +1,16 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+device = "NVIDIA GeForce RTX 4070"
+blas_threads = 4
+timing = "wall clock; five warmups; synchronize before/after; randomized variant order; median and p10/p90"
+cuda_jl = "5.9.0"
+baseline_sha256 = "82cfd0713dfc897aa2b04a2596ea570d058a8e65180428875de3f027865a0f67"
+optimized_sha256 = "4f40902abee7fc20f5c4c931b99f97076cc33b943b21a2e8413710931e92ea39"
+julia = "1.12.5"
+samples = 21
+baseline_repairs = ["Upload kx", "Upload TE diagonal q", "Materialize GPU diagonal solve RHS", "Materialize truncated GPU solve matrix"]
+
+[unmodified_source_status]
+rcwa_TM = """Scalar indexing is disallowed.\nInvocation of setindex! resulted in scalar indexing of a GPU array.\nThis is typically caused by calling an iterating implementation of a method.\nSuch implementations *do not* execute on the GPU, but very slowly on the CPU,\nand therefore should be avoided.\n\nIf you want to allow scalar iteration, use `allowscalar` or `@allowscalar`\nto enable scalar iteration globally or for the operations in question."""
+rcwa_TE = """Scalar indexing is disallowed.\nInvocation of getindex resulted in scalar indexing of a GPU array.\nThis is typically caused by calling an iterating implementation of a method.\nSuch implementations *do not* execute on the GPU, but very slowly on the CPU,\nand therefore should be avoided.\n\nIf you want to allow scalar iteration, use `allowscalar` or `@allowscalar`\nto enable scalar iteration globally or for the operations in question."""
+fast_rcwa_TM = """Scalar indexing is disallowed.\nInvocation of setindex! resulted in scalar indexing of a GPU array.\nThis is typically caused by calling an iterating implementation of a method.\nSuch implementations *do not* execute on the GPU, but very slowly on the CPU,\nand therefore should be avoided.\n\nIf you want to allow scalar iteration, use `allowscalar` or `@allowscalar`\nto enable scalar iteration globally or for the operations in question."""
+fast_rcwa_TE = """Scalar indexing is disallowed.\nInvocation of getindex resulted in scalar indexing of a GPU array.\nThis is typically caused by calling an iterating implementation of a method.\nSuch implementations *do not* execute on the GPU, but very slowly on the CPU,\nand therefore should be avoided.\n\nIf you want to allow scalar iteration, use `allowscalar` or `@allowscalar`\nto enable scalar iteration globally or for the operations in question."""

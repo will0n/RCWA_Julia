@@ -1,0 +1,11 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+gpu = "NVIDIA GeForce RTX 4070"
+threads = 4
+N = 40
+cuda = "5.9.0"
+timing = "Randomized interleaved wall time; synchronize each GPU call; exclude pre-call GC/sync and matrix assembly. All eigenvectors required. CPU inplace reuses input buffer; custom reuse returns GPU status without host check; custom checked includes allocation and host convergence check. No clock locking."
+warmups = 5
+julia = "1.12.5"
+repeats = 1
+samples = 31
+unit = "microseconds"
