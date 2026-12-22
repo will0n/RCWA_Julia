@@ -43,6 +43,8 @@ function te_scan_modes(A::CuArray{Float32,3},Nc::Integer;backend=:cpu,workers=1,
         return CuArray(l),CuArray(V)
     elseif backend == :jacobi
         return SmallTEEigen.jacobi_batch(A,k,rows)
+    elseif backend == :ipt
+        return SmallTEEigen.ipt_batch(A,k,rows)
     elseif backend in (:davidson_cold,:davidson_warm)
         ws = PartialTEEigen.DavidsonScanWorkspace(n,k,batch)
         PartialTEEigen.davidson_scan!(ws,A;warm=backend==:davidson_warm,restart_interval=restart_interval)

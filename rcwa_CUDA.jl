@@ -3,6 +3,10 @@ using ToeplitzMatrices:Toeplitz
 using CUDA
 using MKL
 
+if !isdefined(@__MODULE__, :SmallTEEigen)
+    Base.include(@__MODULE__, joinpath(@__DIR__, "experimental", "small_eigen.jl"))
+end
+
 function sqrt_m(x::Float32) #modified sqrt for k_{1,zi} and k_{2,zi}
     y::ComplexF32 = 0
     if x>=0
@@ -199,10 +203,26 @@ function _te_cpu_modes(A, k, rows)
     return F.values, F.vectors[rows,:]
 end
 
+function _te_modes(solver, A, k, rows)
+    solver === :ipt && return SmallTEEigen.ipt(A,k,rows)
+    solver === :jacobi && return SmallTEEigen.jacobi(A,k,rows;compact=true)
+    solver === :cpu && return _te_cpu_modes(A,k,rows)
+    solver isa Symbol && throw(ArgumentError("unknown TE eigensolver $solver"))
+    return solver(A,k,rows)
+end
+
+"""
+    fast_rcwa_TE(..., N, Nc; eigensolver=:cpu, modes=nothing)
+
+Use `:ipt` for adaptive GPU IPT with checked GPU Jacobi fallback
+(`2 ≤ N ≤ 40`, `0 ≤ Nc ≤ min(9,N)`), `:jacobi` for compact GPU Jacobi,
+or pass a callable accepting (A, k, rows). Precomputed modes take priority.
+"""
 function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
     n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32, Nc::Int32;
-    eigensolver=_te_cpu_modes, modes=nothing)
+    eigensolver=:cpu, modes=nothing)
 
+    0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
     #M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
     #EYE = CuArray(Matrix(I, M, M))
@@ -219,7 +239,7 @@ function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
         Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
         E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
         A = Diagonal(kx_2a) - E
-        eigensolver(A, M, (ind0-Nc):(ind0+Nc))
+        _te_modes(eigensolver, A, M, (ind0-Nc):(ind0+Nc))
     else
         length(modes[1]) == M && size(modes[2]) == (M,M) ||
             throw(DimensionMismatch("expected $M values and a $M by $M mode matrix"))

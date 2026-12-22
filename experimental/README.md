@@ -1,4 +1,57 @@
-# Small TE eigensolver experiment
+# Small TE eigensolvers
+
+## Adaptive IPT with GPU Jacobi fallback
+
+`rcwa_CUDA.jl` loads the `SmallTEEigen` module. The original MKL path is
+the default. Select IPT for a single point or a batch as follows.
+
+```julia
+include("rcwa_CUDA.jl")
+args = (1f0, .37f0, .21f0, 1.65f0, 1.1f0, 1f0, 1.2f0)
+DR, DT = fast_rcwa_TE(args..., .71f0, .11f0, Int32(40), Int32(5); eigensolver=:ipt)
+
+include("experimental/te_scan.jl")
+wave = collect(range(.68f0, .74f0; length=128))
+angle = fill(.11f0, length(wave))
+R, T = fast_rcwa_TE_scan(args..., wave, angle, 40, 5; backend=:ipt)
+
+# Inspect which points used the fallback for an already assembled batch.
+A = te_scan_matrices(1f0, .37f0, 1.65f0, 1.1f0, 1f0, wave, angle, 40)
+values, W, flags = SmallTEEigen.ipt_batch(A, 11, 36:46; return_status=true)
+fallback_points = findall(==(1), flags)
+```
+
+Supply finite, real symmetric Float32 matrices. The supported orders are
+`2 ≤ N ≤ 40`, `0 ≤ Nc ≤ min(9,N)`. The low-level functions `ipt` and
+`ipt_batch` take odd matrix dimensions `n=2N+1`, odd mode counts `k=2Nc+1`,
+and any nonempty contiguous range of eigenvector rows. For a single matrix
+use `SmallTEEigen.ipt(A_gpu, k, rows)`. Set `maxiter=0` to force Jacobi.
+
+Each block first diagonalizes the central 5×5 block by Jacobi rotations,
+including the corresponding change of basis for couplings to other rows.
+It selects the smallest diagonal entries as anchors. The solver uses at
+least seven candidates when available to separate the lowest modes from
+nearby harmonics in the spectral check. Only the requested k are returned.
+For the transformed diagonal D and off-diagonal B, each of the 12 default
+updates computes H = BX. Column a keeps its anchor component X[h,a] = 1
+and sets the other components to H[i,a] / (D[h] - D[i] + H[h,a]).
+
+After rotation back to the original basis, IPT checks absolute residuals
+against the input matrix, the Frobenius norm of the Gram error and separation
+of the residual intervals. A Gershgorin lower bound on the complementary
+principal submatrix, combined with interlacing, helps detect missing low
+modes. These are conservative Float32 checks. A rejection can occur even
+when the eigenvectors are accurate. A second kernel only recomputes rejected
+points, using the original matrix and GPU Jacobi. For full vectors that exceed
+the Jacobi shared memory budget, it accumulates groups of rows separately.
+The host reads one Int32 per point after the kernels finish. Nonfinite input
+or failed Jacobi raises an exception. Flags are 0 for IPT and 1 for Jacobi.
+
+Run `julia test/ipt.jl` and `julia --threads=16 benchmarks/ipt.jl`.
+The benchmark supports a short `--quick` run in a temporary directory.
+See [measurements and limitations](../benchmarks/REPORT_IPT.md).
+
+## Direct Jacobi
 
 `small_eigen.jl` implements a real Float32 symmetric Jacobi eigensolver in
 CUDA.jl. It is an experimental, opt-in backend; MKL remains the default.
@@ -11,7 +64,6 @@ the original eigenproblem with a cropped matrix.
 
 ```julia
 include("rcwa_CUDA.jl")
-include("experimental/small_eigen.jl")
 
 args = (1f0, .37f0, .21f0, 1.65f0, 1.1f0, 1f0, 1.2f0,
         .71f0, .11f0, Int32(40), Int32(9))
@@ -182,7 +234,6 @@ trusted lowest-spectrum reference. The prototype still supports only k<=11.
 
 ```julia
 include("rcwa_CUDA.jl")
-include("experimental/small_eigen.jl")
 include("experimental/partial_eigen.jl")
 include("experimental/cpu_scan.jl")
 include("experimental/te_scan.jl")
@@ -194,7 +245,7 @@ DR, DT = fast_rcwa_TE_scan(1f0, .37f0, .21f0, 1.65f0, 1.1f0,
 # DR and DT: (2Nc+1) × number of points, on the GPU.
 ```
 
-Other backends are `:cpu` (the scan default), `:davidson_cold`, and
+Other backends are `:cpu` (the scan default), `:ipt`, `:davidson_cold`, and
 `:davidson_warm`. Wavelength and angle vectors contain paired points, not
 a Cartesian product. Other physical parameters are fixed for the sweep.
 The wrapper assembles matrices on the GPU, checks all point statuses, then

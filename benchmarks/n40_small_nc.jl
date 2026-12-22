@@ -9,13 +9,9 @@ const OPT_SOURCE = read(joinpath(ROOT, "rcwa_CUDA.jl"), String)
 const BASE = Module(:SmallNcBaseline)
 const OPT = Module(:SmallNcOptimized)
 Base.include_string(BASE, BASE_SOURCE, "baseline.jl")
-Base.include_string(OPT, OPT_SOURCE, "optimized.jl")
+Base.include_string(OPT, OPT_SOURCE, joinpath(ROOT, "rcwa_CUDA.jl"))
 BLAS.set_num_threads(4)
-test_ast = Meta.parseall(read(joinpath(ROOT, "test", "runtests.jl"), String))
-reference_def = only(filter(ex -> ex isa Expr && ex.head == :function &&
-    ex.args[1] isa Expr && ex.args[1].head == :call &&
-    ex.args[1].args[1] == :reference_rcwa, test_ast.args))
-Core.eval(@__MODULE__, reference_def)
+include(joinpath(ROOT, "test", "reference_rcwa.jl"))
 write(joinpath(OUT, "baseline.jl"), BASE_SOURCE)
 write(joinpath(OUT, "optimized.jl"), OPT_SOURCE)
 open(joinpath(OUT, "environment.toml"), "w") do io

@@ -1,0 +1,24 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+batch = 128
+gpu = "NVIDIA GeForce RTX 4070"
+threads = 16
+ipt_maxiter = 12
+N = 40
+accuracy = "Float64 reference of identical Float32 input matrix for eigenpairs; independent Float64 physical reference at the same Nc for DR/DT."
+cuda = "5.11.3"
+blas_threads = 1
+timing = "Wall microseconds; randomized interleaving, GPU synchronized. Allocations, status checks and output cropping included. Inputs resident on GPU; CPU paths include transfers. Whole scan outputs stay on GPU."
+warmups = 5
+julia = "1.12.5"
+samples = 21
+
+[source_sha256]
+"benchmarks/scan_eigen.jl" = "cbb8a71465f1bbc853072b781523f841e5782d01c06177935e5569c6f3ceae6c"
+"test/reference_rcwa.jl" = "905671cffd86f650a83f8af33d0c84d5407b875f5442b52a485e5b8683a8a1bc"
+"experimental/ipt_kernel.jl" = "14034888ae6f8d6d606aa71890174993c7db98c95328c6c7621f9264faed2c5d"
+"experimental/small_eigen.jl" = "f4aefeb0197de53c8765e468e3f0bce531c2d9b90248e57f871c49fcbb5cb740"
+"experimental/ipt.jl" = "65558fc41a10ad118adffe214f359b4c4856f877c7f544d814857272121508d9"
+"experimental/batched_jacobi.jl" = "7189e0c983a39aa439bfbf9f4f8d19ef64fcbe8646521e2b3f43b6191eced82e"
+"rcwa_CUDA.jl" = "fc18f944bce0b76e1d587bb2f449b7bed187db22b533a6b8552229366b7a65ef"
+"benchmarks/ipt.jl" = "42b1271f97a047152b111623e5503aed4a07ed7104257167deaf0df047082241"
+"experimental/te_scan.jl" = "87bd10407ea8b72672179a5c0e9b5002880c166a39ffb34f8fcacd8848668459"

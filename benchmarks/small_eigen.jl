@@ -2,7 +2,9 @@ using CUDA, LinearAlgebra, MKL, Statistics, Random, Printf, TOML
 if !isdefined(@__MODULE__,:fast_rcwa_TE)
     include(joinpath(@__DIR__,"..","rcwa_CUDA.jl"))
 end
-include(joinpath(@__DIR__,"..","experimental","small_eigen.jl"))
+if !isdefined(@__MODULE__, :SmallTEEigen)
+    include(joinpath(@__DIR__,"..","experimental","small_eigen.jl"))
+end
 using .SmallTEEigen
 CUDA.allowscalar(false)
 BLAS.set_num_threads(4)

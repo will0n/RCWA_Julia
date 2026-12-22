@@ -224,5 +224,7 @@ function jacobi(A::CuMatrix{Float32}, k::Integer, rows::UnitRange; compact=false
 end
 
 include("batched_jacobi.jl")
+include("ipt_kernel.jl")
+include("ipt.jl")
 
 end

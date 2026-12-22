@@ -8,7 +8,7 @@ BLAS.set_num_threads(4)
 
 function load_variant(name, source)
     mod = Module(name)
-    Base.include_string(mod, source, string(name, ".jl"))
+    Base.include_string(mod, source, joinpath(ROOT, string(name, ".jl")))
     return mod
 end
 
@@ -44,11 +44,7 @@ sources = ["baseline" => baseline, "single" => single, "scaled" => scaled,
 variants = [(name, load_variant(Symbol("Bench_", name), source)) for (name, source) in sources]
 raw_module = load_variant(:Bench_original, original)
 # Reuse the independent Float64 reference without executing its GPU test suite.
-test_ast = Meta.parseall(read(joinpath(ROOT, "test", "runtests.jl"), String))
-reference_def = only(filter(ex -> ex isa Expr && ex.head == :function &&
-    ex.args[1] isa Expr && ex.args[1].head == :call &&
-    ex.args[1].args[1] == :reference_rcwa, test_ast.args))
-Core.eval(@__MODULE__, reference_def)
+include(joinpath(ROOT, "test", "reference_rcwa.jl"))
 # Includes may change the BLAS provider (MKL); pin threads after loading all variants.
 BLAS.set_num_threads(4)
 
