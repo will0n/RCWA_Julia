@@ -1,24 +1,24 @@
 # Iterative perturbation on a rotated central 5x5 block.
-# One CUDA block per matrix. Rejected points require a full eigensolve.
+# One threadgroup per matrix. Rejected points require a full eigensolve.
 function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
-                     ::Val{N},::Val{K}) where {N,K}
-    p = blockIdx().x
-    t, nt = Int(threadIdx().x), Int(blockDim().x)
+                     ::Val{N},::Val{K},scratch=nothing) where {N,K}
+    p = _point()
+    t, nt = Int(_lane()), Int(_width())
     R = size(vectors,1)
     lo = (N-5)÷2 + 1
-    B = CuStaticSharedArray(Float32,(N,N))
-    D = CuStaticSharedArray(Float32,N)
-    Q = CuStaticSharedArray(Float32,(5,5))
-    T = CuStaticSharedArray(Float32,(5,5))
-    X = CuStaticSharedArray(Float32,(N,K))
-    Z = CuStaticSharedArray(Float32,(N,K))
-    lam = CuStaticSharedArray(Float32,K)
-    invn = CuStaticSharedArray(Float32,K)
-    err = CuStaticSharedArray(Float32,K)
-    G = CuStaticSharedArray(Float32,(K,K))
-    anchor = CuStaticSharedArray(Int32,K)
-    selected = CuStaticSharedArray(Int32,N)
-    dest = CuStaticSharedArray(Int32,K)
+    B = scratch === nothing ? _shared(Float32,(N,N)) : view(scratch,:,:,p)
+    D = _shared(Float32,N)
+    Q = _shared(Float32,(5,5))
+    T = _shared(Float32,(5,5))
+    X = _shared(Float32,(N,K))
+    Z = _shared(Float32,(N,K))
+    lam = _shared(Float32,K)
+    invn = _shared(Float32,K)
+    err = _shared(Float32,K)
+    G = _shared(Float32,(K,K))
+    anchor = _shared(Int32,K)
+    selected = _shared(Int32,N)
+    dest = _shared(Int32,K)
     if iters <= 0
         if t == 1
             @inbounds status[p] = Int32(1)
@@ -30,7 +30,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         i,j = (z-1)%N+1,(z-1)÷N+1
         @inbounds badinput |= !isfinite(A[i,j,p])
     end
-    if sync_threads_or(badinput) != 0
+    if _any_lane(badinput)
         if t == 1
             @inbounds status[p] = Int32(2)
         end
@@ -68,7 +68,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
             done && break
         end
     end
-    sync_threads()
+    _barrier()
     # Form the orthogonally transformed matrix. Each thread owns its elements.
     for z in t:nt:N*N
         i,j = (z-1)%N+1,(z-1)÷N+1
@@ -91,7 +91,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
             B[i,j] = A[i,j,p]
         end
     end
-    sync_threads()
+    _matrix_barrier(scratch)
     badfinite = false
     @inbounds for i in t:nt:N
         d = B[i,i]
@@ -99,7 +99,10 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         B[i,i] = 0f0
         badfinite |= !isfinite(d)
     end
-    if sync_threads_or(badfinite) != 0
+    if scratch !== nothing
+        _matrix_barrier(scratch)
+    end
+    if _any_lane(badfinite)
         if t == 1
             @inbounds status[p] = Int32(2)
         end
@@ -115,12 +118,12 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
             anchor[rank] = Int32(i)
         end
     end
-    sync_threads()
+    _barrier()
     @inbounds for z in t:nt:N*K
         i,a = (z-1)%N+1,(z-1)÷N+1
         X[i,a] = Float32(i==anchor[a])
     end
-    sync_threads()
+    _barrier()
     # Multiplication by the off-diagonal part.
     for pass in 0:iters
         @inbounds for z in t:nt:N*K
@@ -131,7 +134,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
             end
             Z[i,a] = v
         end
-        sync_threads()
+        _barrier()
         if pass < iters
             @inbounds for z in t:nt:N*K
                 i,a = (z-1)%N+1,(z-1)÷N+1
@@ -143,7 +146,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
                     X[i,a] = den == 0f0 ? Float32(NaN) : Z[i,a]/den
                 end
             end
-            sync_threads()
+            _barrier()
         end
     end
     @inbounds for a in t:nt:K
@@ -156,7 +159,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         lam[a] = r>0f0 ? l/r : Float32(NaN)
         invn[a] = r>0f0 ? inv(sqrt(r)) : Float32(NaN)
     end
-    sync_threads()
+    _barrier()
     # Rotate vectors back to the original basis through a separate buffer.
     @inbounds for z in t:nt:N*K
         i,a = (z-1)%N+1,(z-1)÷N+1
@@ -169,12 +172,12 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         end
         Z[i,a] = x*invn[a]
     end
-    sync_threads()
+    _barrier()
     @inbounds for z in t:nt:N*K
         i,a = (z-1)%N+1,(z-1)÷N+1
         X[i,a] = Z[i,a]
     end
-    sync_threads()
+    _barrier()
     @inbounds for z in t:nt:N*K
         i,a = (z-1)%N+1,(z-1)÷N+1
         ax = 0f0
@@ -184,7 +187,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         d = ax-lam[a]*X[i,a]
         Z[i,a] = d*d
     end
-    sync_threads()
+    _barrier()
     @inbounds for a in t:nt:K
         e = 0f0
         for i in 1:N
@@ -201,7 +204,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         g -= Float32(a==b)
         G[a,b] = g*g
     end
-    sync_threads()
+    _barrier()
     bad = false
     @inbounds for a in t:nt:K
         bad |= !(isfinite(lam[a]) && isfinite(invn[a]) && err[a]<8f-5)
@@ -236,7 +239,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
             end
         end
     end
-    rejected = sync_threads_or(bad) != 0
+    rejected = _any_lane(bad)
     if t == 1
         @inbounds status[p] = rejected ? Int32(1) : Int32(0)
     end
