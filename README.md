@@ -45,9 +45,24 @@ Ript, Tipt = fast_rcwa_TE(params..., waves, angles, 40, 5; eigensolver=:ipt)
 
 物理参数使用 Float32，级次使用整数。TE 的 IPT 适用于 2 ≤ N ≤ 40 且 Nc ≤ min(9,N)，未通过验收的点自动回退到 GPU Jacobi。当前实现面向实数正折射率。高对比材料和截止附近应检查 N、Nc 的收敛性。更多接口见[求解器说明](experimental/README.md)。
 
+## CPU 版 MKL 求解器
+
+[rcwa_MKL.jl](rcwa_MKL.jl) 可在不使用 GPU 的环境中独立运行。请在新的 Julia 会话中加载，避免与 CUDA 版同名方法相互覆盖。物理参数应统一使用 Float32 或 Float64，衍射效率返回 Float64 向量。
+
+```julia
+include("rcwa_MKL.jl")
+args = (1.0, .37, .21, 1.65, 1.1, 1.0, 1.2, .71, .11)
+r, t = fast_rcwa_TM(args..., 40, 5)
+q, W = modes_TM(1.0, .37, 1.65, 1.1, 1.0, 1.2, .71, .11, -40, 40)
+```
+
+MKL 脚本的 TM 衍射效率采用直接乘积算子 E(KPK−I)。快速版先裁剪变换基中的模态，再乘前导 Cholesky 子块。与 CUDA 版比较时，应注意 CUDA 默认使用 Li 逆规则，且快速版的截断顺序不同。全阶对照可选 CUDA 的 `factorization=:direct_p`。
+
+`modes_TE` 返回单位范数向量。`modes_TM` 使用严格算子 E(KE⁻¹K−I)，按 vᵀPv=1 归一化，P 是逆介电常数的傅里叶卷积矩阵。运行 `julia --project=. test/mkl.jl` 验证 CPU 版。
+
 ## 历史脚本与报告
 
-原 `master` 分支的 Float64 CUDA 脚本原样保存在 [legacy/rcwa_CUDA.jl](legacy/rcwa_CUDA.jl)。旧版调用若依赖 Float64 签名或 `modes_TE`，请使用该版本。根目录的 `rcwa_MKL.jl`、`rcwa_appl.jl` 和 `rcwa_metal.jl` 也保留为历史脚本。请在独立 Julia 会话中运行，避免同名函数相互覆盖。Apple 平台脚本需另行配置 AppleAccelerate 或 Metal。
+原 `master` 分支的 Float64 CUDA 脚本原样保存在 [legacy/rcwa_CUDA.jl](legacy/rcwa_CUDA.jl)。旧版 CUDA 调用若依赖 Float64 签名或 `modes_TE`，请使用该版本。根目录的 `rcwa_appl.jl` 和 `rcwa_metal.jl` 也保留为历史脚本。请在独立 Julia 会话中运行，避免同名函数相互覆盖。Apple 平台脚本需另行配置 AppleAccelerate 或 Metal。
 
 性能与精度数据见 [TM 报告](benchmarks/REPORT_TM.md)、[TE 扫描报告](benchmarks/REPORT_SCAN_EIGEN.md)、[IPT 报告](benchmarks/REPORT_IPT.md)和[传播报告](benchmarks/REPORT_PROPAGATION.md)。历史测量对应报告记录的版本与默认设置。
 
