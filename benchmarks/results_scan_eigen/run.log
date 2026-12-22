@@ -1,6 +1,6 @@
 ┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
 │ This is unexpected; please file an issue.
-└ @ CUDA C:\Users\Administrator\.julia\packages\CUDA\OnIOF\src\initialization.jl:152
+└ @ CUDA <julia-depot>/packages/CUDA/OnIOF/src/initialization.jl:152
 eigen wavelength Nc=1 batch=1
 cpu_reuse_w1_blas1: 0.208 ms [0.149, 0.426]
 cpu_reuse_w1_blas4: 0.199 ms [0.164, 0.355]

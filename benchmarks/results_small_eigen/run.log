@@ -1,6 +1,6 @@
 ┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
 │ This is unexpected; please file an issue.
-└ @ CUDA C:\Users\Administrator\.julia\packages\CUDA\OnIOF\src\initialization.jl:152
+└ @ CUDA <julia-depot>/packages/CUDA/OnIOF/src/initialization.jl:152
 accuracy delta=1.8103314545214744e-5 residual=1.8117075749326116e-5 orth=1.0382351275694168e-5 sweeps=4
 Nc=0
 cpu_partial: 133.400 us [118.500, 188.100]

@@ -1,6 +1,6 @@
 ┌ Error: You are using CUDA 13.1.0, but CUDA.jl was precompiled for CUDA 13.0.0.
 │ This is unexpected; please file an issue.
-└ @ CUDA C:\Users\Administrator\.julia\packages\CUDA\OnIOF\src\initialization.jl:152
+└ @ CUDA <julia-depot>/packages/CUDA/OnIOF/src/initialization.jl:152
 rcwa_TE N=8 Nc=8 baseline=4.214 ms optimized=3.080 ms speedup=1.37x
 rcwa_TM N=8 Nc=8 baseline=1.829 ms optimized=1.296 ms speedup=1.41x
 fast_rcwa_TE N=8 Nc=4 baseline=1.237 ms optimized=1.024 ms speedup=1.21x
