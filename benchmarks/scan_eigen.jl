@@ -1,7 +1,5 @@
 include(joinpath(@__DIR__,"partial_eigen.jl"))
-include(joinpath(@__DIR__,"..","experimental","cpu_scan.jl"))
 using .CPUScan
-include(joinpath(@__DIR__,"..","experimental","te_scan.jl"))
 
 function scan_inputs(batch;kind=:wavelength,N=40,f=.37f0,nr=1.65f0,ng=1.1f0,
                      start=nothing,stop=nothing)

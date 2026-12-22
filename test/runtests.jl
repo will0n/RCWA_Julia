@@ -5,6 +5,7 @@ using CUDA
 include(joinpath(@__DIR__, "..", "rcwa_CUDA.jl"))
 
 include(joinpath(@__DIR__, "reference_rcwa.jl"))
+include(joinpath(@__DIR__, "tm_reference.jl"))
 
 @testset "Outgoing square root" begin
     @test sqrt_m(4f0) === ComplexF32(2, 0)
@@ -38,7 +39,8 @@ CUDA.allowscalar(false)
                 @test dr isa CuArray{Float32,1}
                 @test dt isa CuArray{Float32,1}
                 r, t = Array(dr), Array(dt)
-                ref_r, ref_t = reference_rcwa(tm, args; Nc=count)
+                ref_r, ref_t = tm ? tm_reference(args; Nc=something(count,N),factorization=:li) :
+                                    reference_rcwa(false, args; Nc=count)
                 @test length(r) == length(t) == length(ref_r)
                 @test all(isfinite, r) && all(isfinite, t)
                 @test r ≈ ref_r rtol=5e-4 atol=2e-5

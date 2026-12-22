@@ -6,6 +6,9 @@ using MKL
 if !isdefined(@__MODULE__, :SmallTEEigen)
     Base.include(@__MODULE__, joinpath(@__DIR__, "experimental", "small_eigen.jl"))
 end
+if !isdefined(@__MODULE__, :CPUScan)
+    Base.include(@__MODULE__, joinpath(@__DIR__, "experimental", "cpu_scan.jl"))
+end
 
 function sqrt_m(x::Float32) #modified sqrt for k_{1,zi} and k_{2,zi}
     y::ComplexF32 = 0
@@ -16,6 +19,9 @@ function sqrt_m(x::Float32) #modified sqrt for k_{1,zi} and k_{2,zi}
     end
     return y
 end
+
+Base.include(@__MODULE__, joinpath(@__DIR__, "te_propagation_kernels.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "experimental", "te_scan.jl"))
 
 @views function _toeplitz_kernel!(T, c, r)
     m, n = size(T)
@@ -74,7 +80,7 @@ end
 
 """
     rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32)
+    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Integer)
 
     p for period, f for fill factor, d for depth
     nr,ng,n1,n2 for refractive indices of ridge, groove, incident and output sides
@@ -82,8 +88,10 @@ end
     unit of p, d, λ should be same
 """
 function rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32)
+    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Integer)
 
+    N = Int(N)
+    N >= 0 || throw(ArgumentError("expected N >= 0"))
     M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
     #EYE = CuArray(Matrix(I, M, M))
@@ -91,7 +99,7 @@ function rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
     E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
-    orders = CuArray(collect(-N:N))
+    orders = CuArray(collect(Int32(-N):Int32(N)))
     kx0, step = n1*sin(θ), λ/p
     kx = @. kx0 - orders*step
     kx_2 = kx.^2
@@ -139,61 +147,11 @@ function rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
     return DR,DT
 end
 
-function rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32)
-
-    
-    M = 2*N+1 #total number of diffraction orders
-    ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2f0*Float32(pi)/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
-    orders = CuArray(collect(-N:N))
-    kx0, step = n1*sin(θ), λ/p
-    kx = @. kx0 - orders*step
-    kx_2 = kx.^2
-    KX = Diagonal(kx)
-    E_factor = lu(E)
-    EB = E*KX*(E_factor\CuArray(KX)) - E
-    qsqr,w = eigen(Array(EB));
-    #display(Array(-qsqr)[1:3])
-    q = sqrt.(complex.(qsqr))
-    q_gpu = CuArray(q)
-    W = CuArray(w)
-    V = (E_factor\W) .* reshape(q_gpu, 1, :)
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*q_gpu))
-    y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
-    Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
-    Y2 = Diagonal(y2)
-    Y1W = ComplexF32(0, 1).*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = ComplexF32(0, 1).*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    AA = [[M1 M2]; [M3 M4]]
-    #nc = cos(θ)/n1
-    #CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + y1[ind0])
-    CUDA.@allowscalar vt = ComplexF32(0, 1)*(cos(θ)/n1 + @views y1[ind0])
-    VDa = zeros(ComplexF32, 2*M)
-    VDa[ind0] = vt
-    VD = CuArray(VDa)
-    VC = AA \ VD #solve A*VC = VD
-    Vinca = zeros(ComplexF32, M)
-    Vinca[ind0] = one(ComplexF32)
-    Vinc = CuArray(Vinca)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    nci = n1/cos(θ)
-    DR::CuArray{Float32} = abs2.(VR) .* real(y1.*nci)
-    DT::CuArray{Float32} = abs2.(VT) .* real(y2.*nci)
-    return DR,DT
+"Full-order TM with Li factorization and MKL by default. Use :strict for the previous operator."
+function rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
+                 n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Integer;
+                 eigensolver=:cpu, factorization=:li)
+    fast_rcwa_TM(p,f,d,nr,ng,n1,n2,λ,θ,N,N;eigensolver,factorization)
 end
 
 # Eigensolver callback contract: (A_gpu, k, rows) -> (lowest_values, vectors[rows,:]).
@@ -219,22 +177,18 @@ Use `:ipt` for adaptive GPU IPT with checked GPU Jacobi fallback
 or pass a callable accepting (A, k, rows). Precomputed modes take priority.
 """
 function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32, Nc::Int32;
+    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Integer, Nc::Integer;
     eigensolver=:cpu, modes=nothing)
 
+    N,Nc = Int(N),Int(Nc)
     0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
-    #M = 2*N+1 #total number of diffraction orders
-    ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2f0*Float32(pi)/λ
-    orders = CuArray(collect(-N:N))
-    kx0, step = n1*sin(θ), λ/p
-    kx = @. kx0 - orders*step
-    kx_2a = kx.^2
-    M = 2*Nc+1 #total number of diffraction orders
-    # A supplied mode pair must belong to these same physical parameters.
-    # Parameter-scan callers can assemble and solve all matrices in one batch.
+    M = 2*Nc+1
     qsqr,w = if isnothing(modes)
+        ind0 = N+1
+        orders = CuArray(collect(Int32(-N):Int32(N)))
+        kx0, step = n1*sin(θ), λ/p
+        kx = @. kx0 - orders*step
+        kx_2a = kx.^2
         eps0 = nr^2*f + ng^2*(1-f)
         Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
         E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
@@ -245,117 +199,14 @@ function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
             throw(DimensionMismatch("expected $M values and a $M by $M mode matrix"))
         modes
     end
-    #display(Array(-qsqr)[1:3])
-    q = sqrt.(complex.(qsqr))
-    #display(q)
-    
-    #q = q[1:M]
-    CUDA.@allowscalar kx_2 = @views kx_2a[(ind0-Nc):(ind0+Nc)]
-    ind0 = Nc+1 #new index of the 0th order
-
-    q_gpu = q isa CuArray ? q : CuArray(q)
-    W = w isa CuArray ? w : CuArray(w)
-    V = W .* reshape(q_gpu, 1, :)
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*q_gpu))
-    y1 = map(sqrt_m, n1^2 .- kx_2)
-    Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)
-    Y2 = Diagonal(y2)
-    Y1W = ComplexF32(0, 1).*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = ComplexF32(0, 1).*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    AA = [[M1 M2]; [M3 M4]]
-    nc = n1*cos(θ)
-    CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + y1[ind0])
-    #CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + view(y1,ind0))
-    VDa = zeros(ComplexF32, 2*M)
-    VDa[ind0] = vt
-    VD = CuArray(VDa)
-    VC = AA \ VD #solve A*VC = VD
-    Vinca = zeros(ComplexF32, M)
-    Vinca[ind0] = one(ComplexF32)
-    Vinc = CuArray(Vinca)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    #nc = n1*cos(θ)
-    DR::CuArray{Float32} = abs2.(VR) .* real(y1./nc)
-    DT::CuArray{Float32} = abs2.(VT) .* real(y2./nc)
-    return DR,DT
+    # A single point uses the same device kernels and pivoted solve as a scan.
+    dr,dt = propagate_te_scan(p,f,d,nr,ng,n1,n2,[λ],[θ],N,Nc,
+                              reshape(qsqr,M,1),reshape(w,M,M,1))
+    return vec(dr),vec(dt)
 end
 
-function fast_rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32, Nc::Int32)
-    #M = 2*N+1 #total number of diffraction orders
-    ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2f0*Float32(pi)/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
-    orders = CuArray(collect(-N:N))
-    kx0, step = n1*sin(θ), λ/p
-    kx = @. kx0 - orders*step
-    kx_2a = kx.^2
-    KX = Diagonal(kx)
-    E_factor = lu(E)
-    EB = Array(E*KX*(E_factor\CuArray(KX)) - E) #EB is not Symmetric
-    M = 2*Nc+1 #total number of diffraction orders
-    #qsqr,w = eigen(Array(EB));
-    #qsqr,w = eigen(Symmetric(Array(EB)), 1:M);
-    modes = eigen(EB)
-    vals, vecs = modes.values, modes.vectors
-    qsqr = @views vals[1:M]
-    w = @views vecs[:,1:M]
-    #display(Array(-qsqr)[1:3])
-    q = sqrt.(complex.(qsqr))
-    w = @views w[ind0-Nc:ind0+Nc,:]
-    CUDA.@allowscalar kx_2 = @views kx_2a[(ind0-Nc):(ind0+Nc)]
-    ind0 = Nc+1 #new index of the 0th order
+Base.include(@__MODULE__, joinpath(@__DIR__, "experimental", "tm_scan.jl"))
 
-    
-    q_gpu = CuArray(q)
-    W = CuArray(w)
-    # Truncation changes the system: a submatrix needs its own factorization.
-    EE_factor = Nc == N ? E_factor : lu(CuArray(@view E[1:M, 1:M]))
-    V = (EE_factor\W) .* reshape(q_gpu, 1, :)
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*q_gpu))
-    y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
-    Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
-    Y2 = Diagonal(y2)
-    Y1W = ComplexF32(0, 1).*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = ComplexF32(0, 1).*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    AA = [[M1 M2]; [M3 M4]]
-    #nc = cos(θ)/n1
-    #CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + y1[ind0])
-    CUDA.@allowscalar vt = ComplexF32(0, 1)*(cos(θ)/n1 + @views y1[ind0])
-    VDa = zeros(ComplexF32, 2*M)
-    VDa[ind0] = vt
-    VD = CuArray(VDa)
-    VC = AA \ VD #solve A*VC = VD
-    Vinca = zeros(ComplexF32, M)
-    Vinca[ind0] = one(ComplexF32)
-    Vinc = CuArray(Vinca)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    nci = n1/cos(θ)
-    DR::CuArray{Float32} = abs2.(VR) .* real(y1.*nci)
-    DT::CuArray{Float32} = abs2.(VT) .* real(y2.*nci)
-    return DR,DT
-end
 #=
 function modes_TE(p::Float32, f::Float32, nr::Float32, ng::Float32, 
     n1::Float32, n2::Float32, λ::Float32, θ::Float32, O1::Int32, O2::Int32)

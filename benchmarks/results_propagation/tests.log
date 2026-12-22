@@ -1,0 +1,51 @@
+Julia --threads=16 --project=benchmarks/results_ipt
+
+Combined scan_eigen.jl, ipt.jl and propagation.jl
+Test Summary:        | Pass  Total  Time
+Outgoing square root |    3      3  0.1s
+Test Summary:                      | Pass  Total   Time
+RCWA CUDA versus Float64 reference |  160    160  25.0s
+Test Summary:                                         | Pass  Total  Time
+Batched Jacobi independent points and full eigenpairs |  654    654  3.2s
+Test Summary:                      | Pass  Total  Time
+Batched status isolation and reuse |   16     16  0.5s
+Test Summary:                                       | Pass  Total  Time
+Davidson parameter continuation and lowest spectrum | 1648   1648  4.5s
+Test Summary:                            | Pass  Total  Time
+GPU scan assembly and complete RCWA scan |  279    279  2.2s
+Test Summary:                                   | Pass  Total  Time
+Davidson bad seeds, failure recovery, and reset |   88     88  2.9s
+Test Summary:                                    | Pass  Total  Time
+CPU scan worker consistency and buffer contracts |  113    113  0.2s
+Test Summary:  | Pass  Total  Time
+IPT eigenpairs |  172    172  6.3s
+Test Summary:                         | Pass  Total  Time
+IPT batch, fallback and invalid input |   54     54  0.7s
+Test Summary:                                          | Pass  Total  Time
+81 harmonics, mixed acceptance and GPU Jacobi recovery |  110    110  1.0s
+Test Summary:     | Pass  Total  Time
+IPT RCWA and scan |   20     20  0.5s
+Test Summary:                               | Pass  Total  Time
+Pivoted batched solves with one complex RHS |   40     40  0.5s
+Test Summary:                                 | Pass  Total  Time
+Scan propagation versus pointwise and Float64 |   94     94  1.5s
+Test Summary:                    | Pass  Total  Time
+Scan backends and supplied modes |   18     18  1.5s
+
+Separate partial_eigen.jl (includes the same base regression suite)
+Test Summary:        | Pass  Total  Time
+Outgoing square root |    3      3  0.1s
+Test Summary:                      | Pass  Total   Time
+RCWA CUDA versus Float64 reference |  160    160  25.5s
+Test Summary:                | Pass  Total  Time
+Small CUDA Jacobi eigenpairs |   69     69  4.2s
+Test Summary:                      | Pass  Total  Time
+RCWA with experimental eigensolver |  401    401  2.8s
+Test Summary:             | Pass  Total  Time
+cuSOLVER subset interface |   37     37  0.3s
+Test Summary:           | Pass  Total  Time
+Compact Jacobi schedule |   64     64  4.3s
+Test Summary:                  | Pass  Total  Time
+Davidson full-space eigenpairs |  257    257  4.1s
+Test Summary:           | Pass  Total  Time
+RCWA candidate backends |  120    120  0.7s

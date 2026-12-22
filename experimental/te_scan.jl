@@ -1,5 +1,4 @@
-# Load after rcwa_CUDA.jl, small_eigen.jl, partial_eigen.jl and cpu_scan.jl.
-# Explicit scan interface; existing single-point solver defaults are unchanged.
+# Loaded by rcwa_CUDA.jl. Only the optional Davidson backends need partial_eigen.jl.
 
 function te_scan_matrix_kernel!(A,coeff,kx_squared)
     idx = (blockIdx().x-1)*blockDim().x+threadIdx().x
@@ -46,6 +45,8 @@ function te_scan_modes(A::CuArray{Float32,3},Nc::Integer;backend=:cpu,workers=1,
     elseif backend == :ipt
         return SmallTEEigen.ipt_batch(A,k,rows)
     elseif backend in (:davidson_cold,:davidson_warm)
+        isdefined(@__MODULE__, :PartialTEEigen) ||
+            throw(ArgumentError("load experimental/partial_eigen.jl for Davidson scans"))
         ws = PartialTEEigen.DavidsonScanWorkspace(n,k,batch)
         PartialTEEigen.davidson_scan!(ws,A;warm=backend==:davidson_warm,restart_interval=restart_interval)
         PartialTEEigen.check_davidson_scan(ws)
@@ -54,25 +55,96 @@ function te_scan_modes(A::CuArray{Float32,3},Nc::Integer;backend=:cpu,workers=1,
     throw(ArgumentError("unknown scan backend $backend"))
 end
 
+_te_device_array(a::CuArray) = a
+_te_device_array(a) = CuArray(a)
+
+"""
+    propagate_te_scan(p,f,d,nr,ng,n1,n2,wavelengths,angles,N,Nc,values,vectors)
+
+Propagate precomputed modes for paired points. Both modal arrays are read-only.
+With k=2Nc+1, each point owns one complex 2k×2k system with a single RHS.
+"""
 function propagate_te_scan(p,f,d,nr,ng,n1,n2,wavelengths,angles,N,Nc,values,vectors)
+    _propagate_scan(p,d,n1,n2,wavelengths,angles,N,Nc,values,vectors,nothing)
+end
+
+# TE uses W itself in V=W*Q. TM supplies its second modal matrix EW so that
+# V=EW*Q, and uses the magnetic-field admittance and incident normalization.
+function _propagate_scan(p,d,n1,n2,wavelengths,angles,N,Nc,values,vectors,ew)
+    0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
     batch = length(wavelengths)
-    DR,DT = CUDA.zeros(Float32,2Nc+1,batch),CUDA.zeros(Float32,2Nc+1,batch)
-    for point in 1:batch
-        modes = (view(values,:,point),view(vectors,:,:,point))
-        r,t = fast_rcwa_TE(p,f,d,nr,ng,n1,n2,wavelengths[point],angles[point],Int32(N),Int32(Nc);modes=modes)
-        copyto!(view(DR,:,point),r)
-        copyto!(view(DT,:,point),t)
+    length(angles) == batch > 0 ||
+        throw(DimensionMismatch("scan vectors must have equal positive length"))
+    k = 2Int(Nc)+1
+    size(values) == (k,batch) && size(vectors) == (k,k,batch) ||
+        throw(DimensionMismatch("expected modes of size ($k,$batch) and ($k,$k,$batch)"))
+    waves, theta = _te_device_array(wavelengths), _te_device_array(angles)
+    l, W = _te_device_array(values), _te_device_array(vectors)
+    tm = !isnothing(ew)
+    EW = tm ? _te_device_array(ew) : W
+    size(EW) == size(W) || throw(DimensionMismatch("TM field matrices must have the same size"))
+    q = CuMatrix{ComplexF32}(undef,k,batch)
+    x, y1, y2 = similar(q), similar(q), similar(q)
+    nc = CuVector{Float32}(undef,batch)
+    AA = CuArray{ComplexF32}(undef,2k,2k,batch)
+    rhs = CuArray{ComplexF32}(undef,2k,1,batch)
+    DR = CuMatrix{Float32}(undef,k,batch)
+    DT = similar(DR)
+
+    threads = 128
+    blocks = cld(k*batch,threads)
+    @cuda threads=threads blocks=blocks te_factors_kernel!(
+        q,x,y1,y2,nc,l,waves,theta,p,d,n1,n2,Val(tm))
+    @cuda threads=threads blocks=cld(k*k*batch,threads) te_boundary_kernel!(
+        AA,rhs,W,EW,q,x,y1,y2,nc)
+
+    # One pivoted factorization per system. Use a dedicated single-RHS kernel
+    # for the solves (cuBLAS getrsBatched faults on some larger Windows cases).
+    pivots,info,_ = CUDA.CUBLAS.getrf_strided_batched!(AA,true)
+    shared = 2k*sizeof(ComplexF32) <= 32*1024
+    bytes = shared ? 2k*sizeof(ComplexF32) : 0
+    solve_threads = min(128,32*cld(2k,32))
+    @cuda threads=solve_threads blocks=batch shmem=bytes te_lu_solve_kernel!(
+        AA,rhs,pivots,info,Val(shared))
+    @cuda threads=threads blocks=blocks te_efficiencies_kernel!(
+        DR,DT,W,rhs,x,y1,y2,nc,info)
+
+    # One small transfer for the entire batch, with no per-point scalar reads.
+    pol = tm ? "TM" : "TE"
+    for (point,code) in pairs(Array(info))
+        code > 0 && error("singular $pol boundary matrix at point $point (pivot $code)")
+        code == -2 && error("invalid $pol pivot at point $point")
+        code < 0 && error("nonfinite $pol propagation at point $point (info=$code)")
     end
     return DR,DT
 end
 
-"Complete TE scan: GPU assembly, checked batch eigenpairs, then per-point propagation."
+"Complete TE scan with batched assembly, mode selection, boundary solve and propagation."
 function fast_rcwa_TE_scan(p::Float32,f::Float32,d::Float32,nr::Float32,ng::Float32,
                            n1::Float32,n2::Float32,wavelengths::Vector{Float32},
                            angles::Vector{Float32},N::Integer,Nc::Integer;
-                           backend=:cpu,workers=1,restart_interval=16)
+                           backend=:cpu,workers=1,restart_interval=16,modes=nothing)
     0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
-    A = te_scan_matrices(p,f,nr,ng,n1,wavelengths,angles,N)
-    l,V = te_scan_modes(A,Nc;backend=backend,workers=workers,restart_interval=restart_interval)
+    l,V = if isnothing(modes)
+        A = te_scan_matrices(p,f,nr,ng,n1,wavelengths,angles,N)
+        te_scan_modes(A,Nc;backend,workers,restart_interval)
+    else
+        modes
+    end
     return propagate_te_scan(p,f,d,nr,ng,n1,n2,wavelengths,angles,N,Nc,l,V)
+end
+
+"""
+    fast_rcwa_TE(..., wavelengths, angles, N, Nc; eigensolver=:cpu, workers=1, modes=nothing)
+
+Solve paired Float32 wavelength/angle vectors. Return two GPU matrices with
+diffraction orders in rows and scan points in columns. The default uses MKL for
+the eigenpairs. Set `eigensolver=:ipt` or `:jacobi` for GPU eigenpairs.
+"""
+function fast_rcwa_TE(p::Float32,f::Float32,d::Float32,nr::Float32,ng::Float32,
+                      n1::Float32,n2::Float32,wavelengths::Vector{Float32},
+                      angles::Vector{Float32},N::Integer,Nc::Integer;
+                      eigensolver=:cpu,workers=1,restart_interval=16,modes=nothing)
+    fast_rcwa_TE_scan(p,f,d,nr,ng,n1,n2,wavelengths,angles,N,Nc;
+                      backend=eigensolver,workers,restart_interval,modes)
 end

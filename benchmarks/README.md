@@ -1,5 +1,40 @@
 CUDA 性能验证
 
+## TM 对称化与傅里叶因子分解
+
+使用下方同一 Julia 环境。全阶、快速、扫描和模式计算默认使用
+`factorization=:li`，特征求解默认 `:cpu`（MKL）。
+`:strict` 保留原离散及旧默认行为，`:direct_p` 用来对比直接乘积。
+
+```powershell
+julia --project=benchmarks/results_ipt --threads=16 test/tm.jl
+julia --project=benchmarks/results_ipt --threads=16 benchmarks/tm.jl
+julia --project=benchmarks/results_ipt --threads=16 benchmarks/tm_confirm.jl
+julia --project=benchmarks/results_ipt benchmarks/tm_truncation.jl
+```
+
+正式数据位于 [results_tm](results_tm/)，有 [TM 测量与收敛报告](REPORT_TM.md)。
+基准包括标量和成对扫描，复测单独区分默认单工作线程与并行 MKL。
+历史 CSV 和环境文件中的 SHA 对应默认切换前的版本。旧复测的默认
+离散为 `:strict`，Li 数据来自显式选择。
+
+## TE 批量传播
+
+从仓库根目录执行。依赖版本沿用 IPT 实验环境，特征求解默认使用 MKL。
+
+```powershell
+julia --project=benchmarks/results_ipt -e 'using Pkg; Pkg.instantiate()'
+julia --project=benchmarks/results_ipt --threads=16 test/propagation.jl
+julia --project=benchmarks/results_ipt --threads=16 benchmarks/propagation.jl
+```
+
+正式测量会更新 `results_propagation/`。可加 `--quick` 在临时目录运行小批次。
+逐点基线保存在 `pointwise_te.jl`，与批量版使用相同的矩阵组装和特征求解。
+`propagation` 行复用同一组模态，`full` 行比较相同求解器的完整扫描，
+`scalar` 行单独测量标量入口。详见[批量传播报告](REPORT_PROPAGATION.md)。
+
+## 原始 CUDA 基准
+
 在安装了 CUDA.jl、MKL 和 ToeplitzMatrices 的 Julia 环境中，从仓库根目录运行：
 
 ```powershell

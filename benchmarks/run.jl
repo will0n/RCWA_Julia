@@ -97,7 +97,12 @@ function run_benchmarks()
             args = (1f0, .37f0, .21f0, 1.65f0, 1.1f0, 1f0, 1.2f0, .71f0, .11f0, Int32(N))
             fast && (args = (args..., Int32(Nc)))
             ref64_r, ref64_t = reference_rcwa(endswith(string(fname), "TM"), args[1:10]; Nc=fast ? Nc : nothing)
-            funcs = [getfield(mod, fname) for (_, mod) in variants]
+            # Historical snapshots have no factorization keyword. Pin the
+            # current TM implementation to the same strict discretization.
+            funcs = [let fn = getfield(mod, fname)
+                name == "optimized" && endswith(string(fname), "TM") ?
+                    ((a...)->fn(a...; factorization=:strict)) : fn
+            end for (name, mod) in variants]
             outputs = []
             for fn in funcs
                 for _ in 1:4

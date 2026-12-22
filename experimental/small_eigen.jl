@@ -57,7 +57,8 @@ end
 end
 
 function jacobi_kernel!(values, vectors, info, input, firstrow, tol, max_sweeps,
-                        ::Val{N}, ::Val{R}, tiles=nothing, ::Val{COMPACT}=Val(false)) where {N,R,COMPACT}
+                        ::Val{N}, ::Val{R}, tiles=nothing, ::Val{COMPACT}=Val(false),
+                        transform=nothing) where {N,R,COMPACT}
     A = CuStaticSharedArray(Float32,(N,N))
     V = CuStaticSharedArray(Float32,(R,N))
     # c, s and updated diagonal for each pair
@@ -83,7 +84,11 @@ function jacobi_kernel!(values, vectors, info, input, firstrow, tol, max_sweeps,
     end
     for idx in tid:nt:r*n
         row, col = (idx-one)%r+one,(idx-one)÷r+one
-        @inbounds V[idx] = Float32(row+firstrow-one == col)
+        @inbounds if transform === nothing
+            V[idx] = Float32(row+firstrow-one == col)
+        else
+            V[idx] = transform[row+firstrow-one,col]
+        end
     end
     sync_threads()
     converged = false

@@ -1,4 +1,50 @@
-# Small TE eigensolvers
+# RCWA eigensolvers and batched propagation
+
+## TM modes and reciprocal permittivity
+
+```julia
+include("rcwa_CUDA.jl")
+params = (1f0, .37f0, .21f0, 1.65f0, 1.1f0, 1f0, 1.2f0)
+DR, DT = fast_rcwa_TM(params..., .71f0, .11f0, 40, 5)
+wave = collect(range(.68f0,.74f0;length=128))
+angle = fill(.11f0,128)
+R, T = fast_rcwa_TM(params..., wave, angle, 40, 5;
+                    eigensolver=:jacobi, factorization=:li)
+```
+
+The default TM factorization is `:li` for full-order `rcwa_TM`,
+`fast_rcwa_TM`, scans and mode calculations. The default `:cpu` eigensolver
+uses MKL. The `:jacobi` option accepts
+`N ≤ 40`. Use `workers` to parallelize MKL over scan points, with a
+default of one worker. `fast_rcwa_TM_scan` accepts the same paired vectors
+and uses the keyword `backend` for the eigensolver. Scalar outputs are
+GPU vectors. Scan outputs are GPU matrices with one column per point.
+The public orders N and Nc accept Julia integers. Physical inputs are
+Float32, with real, positive indices and fixed geometry across the scan.
+
+Let E and P denote the finite Toeplitz matrices of permittivity and
+reciprocal permittivity. Let K be the diagonal transverse wave vector.
+
+| factorization | TM operator | Modal field before multiplying by q |
+|---|---|---|
+| `:strict` (previous default) | E(K E⁻¹ K − I) | E_c⁻¹ W_c |
+| `:li` (default) | P⁻¹(K E⁻¹ K − I) | P_c W_c |
+| `:direct_p` | E(K P K − I) | E_c⁻¹ W_c |
+
+The Li option follows [Li (1996), Eqs. 3–4](https://doi.org/10.1364/JOSAA.13.001870).
+The subscript c denotes the retained physical rows or the matching principal
+material block. For finite truncation P generally differs from E⁻¹.
+Use `:strict` to reproduce the previous default and earlier CUDA results. The direct product
+option is provided to isolate the effect of changing the Fourier products.
+
+For GPU Jacobi, the shared material setup runs once on the CPU in Float64.
+The symmetric matrices are assembled on the GPU from four coefficient
+matrices, then diagonalized in Float32. Jacobi starts from the selected
+rows of the physical change of basis. When all rows exceed the shared
+memory budget, groups of rows are accumulated in separate launches.
+The CPU path uses a Float64 symmetric partial eigensolve. Both paths pass
+Float32 modes to the common ComplexF32 GPU boundary solver.
+See [TM measurements and convergence](../benchmarks/REPORT_TM.md).
 
 ## Adaptive IPT with GPU Jacobi fallback
 
@@ -10,7 +56,6 @@ include("rcwa_CUDA.jl")
 args = (1f0, .37f0, .21f0, 1.65f0, 1.1f0, 1f0, 1.2f0)
 DR, DT = fast_rcwa_TE(args..., .71f0, .11f0, Int32(40), Int32(5); eigensolver=:ipt)
 
-include("experimental/te_scan.jl")
 wave = collect(range(.68f0, .74f0; length=128))
 angle = fill(.11f0, length(wave))
 R, T = fast_rcwa_TE_scan(args..., wave, angle, 40, 5; backend=:ipt)
@@ -55,7 +100,7 @@ See [measurements and limitations](../benchmarks/REPORT_IPT.md).
 
 `small_eigen.jl` implements a real Float32 symmetric Jacobi eigensolver in
 CUDA.jl. It is an experimental, opt-in backend; MKL remains the default.
-TM is not supported by this symmetric solver.
+TM uses the transformed batch interface after symmetric reduction.
 
 For N=40 the original eigenproblem is 81 by 81. The solver diagonalizes that
 whole matrix, selects the k=2Nc+1 smallest **algebraic** eigenvalues, and
@@ -230,30 +275,42 @@ Warm starts and periodic restarts are heuristics, not a proof that all
 globally lowest modes were found. Validate new parameter regimes against a
 trusted lowest-spectrum reference. The prototype still supports only k<=11.
 
-`te_scan.jl` connects both experiments to complete TE wavelength/angle scans:
+## Batched TE boundary solve and propagation
+
+`rcwa_CUDA.jl` includes `te_scan.jl`, the MKL worker implementation and the
+GPU propagation kernels. The scalar API returns two GPU vectors. The vector
+API takes paired wavelengths and angles and returns two GPU matrices.
 
 ```julia
 include("rcwa_CUDA.jl")
-include("experimental/partial_eigen.jl")
-include("experimental/cpu_scan.jl")
-include("experimental/te_scan.jl")
 
 wavelengths = collect(range(.68f0, .74f0; length=128))
 angles = fill(.11f0, length(wavelengths))
-DR, DT = fast_rcwa_TE_scan(1f0, .37f0, .21f0, 1.65f0, 1.1f0,
-    1f0, 1.2f0, wavelengths, angles, 40, 9; backend=:jacobi)
+args = (1f0, .37f0, .21f0, 1.65f0, 1.1f0, 1f0, 1.2f0)
+DR, DT = fast_rcwa_TE(args..., wavelengths, angles, 40, 5)
+DR_ipt, DT_ipt = fast_rcwa_TE(args..., wavelengths, angles, 40, 5; eigensolver=:ipt)
+DR_j, DT_j = fast_rcwa_TE_scan(args..., wavelengths, angles, 40, 5; backend=:jacobi)
 # DR and DT: (2Nc+1) × number of points, on the GPU.
 ```
 
-Other backends are `:cpu` (the scan default), `:ipt`, `:davidson_cold`, and
-`:davidson_warm`. Wavelength and angle vectors contain paired points, not
-a Cartesian product. Other physical parameters are fixed for the sweep.
-The wrapper assembles matrices on the GPU, checks all point statuses, then
-performs existing RCWA propagation for each point. Propagation is not yet
-batched. `fast_rcwa_TE(...; modes=(values, vectors))` permits precomputed
-lowest eigenvalues and the selected central rows; callers must ensure that
-these modes belong to the same physical parameters. The ordinary call
-without `modes` still uses the original MKL path.
+The default eigensolver is `:cpu` (MKL). To enable the optional
+`:davidson_cold` and `:davidson_warm` backends, also load
+`include("experimental/partial_eigen.jl")`. Precomputed `modes=(values, vectors)`
+override eigensolver selection. For k = 2Nc+1 and B scan points, their shapes
+are k×B and k×k×B. They must correspond to the same paired inputs.
+
+The device constructs the admittances, propagation factors and all four
+boundary blocks. Each point has a complex 2k×2k system with one right-hand
+side. CUDA.jl calls cuBLAS batched LU with partial pivoting. A CUDA.jl
+kernel applies row swaps and solves both triangular systems with one
+block per point. A final kernel combines modal coefficients and computes
+DR and DT directly. Only the per-point status codes return to the host
+for error checking. A singular system or nonfinite efficiency raises an
+error with the point index. Intermediate storage includes the 2k×2k×B
+ComplexF32 array, so very large scans may need to be split into batches.
+
+See [propagation benchmarks](../benchmarks/REPORT_PROPAGATION.md) for the
+same-mode and complete RCWA comparisons against the pointwise implementation.
 
 CPU batching uses independent Julia tasks and reusable task-local matrix
 buffers. Start Julia with `--threads=16` for the comparison. Set BLAS threads

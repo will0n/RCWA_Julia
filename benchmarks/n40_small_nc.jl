@@ -44,7 +44,10 @@ function run_small_nc()
             for tm in (false, true)
                 fname = tm ? :fast_rcwa_TM : :fast_rcwa_TE
                 full_r, full_t = reference_rcwa(tm, args)
-                funcs = (getfield(BASE, fname), getfield(OPT, fname))
+                # BASE predates factorization selection. Match its strict TM
+                # discretization explicitly in the current implementation.
+                opt = getfield(OPT, fname)
+                funcs = (getfield(BASE, fname), tm ? ((a...)->opt(a...;factorization=:strict)) : opt)
                 for Nc in 0:9
                     case_args = (args..., Int32(Nc))
                     ref_r, ref_t = reference_rcwa(tm, args; Nc=Nc)
