@@ -1,40 +1,37 @@
 using LinearAlgebra
-using ToeplitzMatrices:Toeplitz
-#using CUDA
+using ToeplitzMatrices: SymmetricToeplitz
 using MKL
 
-function sqrt_m(x::Float64) #modified sqrt for k_{1,zi} and k_{2,zi}
-    y::ComplexF64 = 0
-    if x>=0
-        y = sqrt(x)
+function sqrt_m(x::T) where {T<:AbstractFloat}
+    # always return Complex{T}, type-stable
+    if x >= zero(T)
+        return complex(sqrt(x), zero(T))
     else
-        y = -sqrt(complex(x))
+        # sqrt of negative real: 0 + sqrt(-x)im, choose sign by your convention
+        return -complex(zero(T), sqrt(-x))
     end
-    return y
 end
 
 """
-    rcwa_TE(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64, 
-    n1::Float64, n2::Float64, λ::Float64, θ::Float64, N::Float64)
+    rcwa_TE(p::T, f::T, d::T, nr::T, ng::T,
+    n1::T, n2::T, λ::T, θ::T, N::Integer)
 
     p for period, f for fill factor, d for depth
     nr,ng,n1,n2 for refractive indices of ridge, groove, incident and output sides
     λ for incident wavelength, θ for incident angle, N for max diffraction order
     unit of p, d, λ should be same
 """
-function rcwa_TE(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64, 
-    n1::Float64, n2::Float64, λ::Float64, θ::Float64, N::Int64)
+function rcwa_TE(p::T, f::T, d::T, nr::T, ng::T,
+    n1::T, n2::T, λ::T, θ::T, N::Integer) where {T<:AbstractFloat}
 
     M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
     k0 = 2*pi/λ
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = Toeplitz([[eps0];Eps],[[eps0];Eps])
+    E = SymmetricToeplitz([[eps0];Eps])
     kx = [n1 * sin(θ) - i * (λ/p) for i=-N:N]
     kx_2 = kx.^2
-    #KX = Diagonal(kx)
     KX_2 = Diagonal(kx.^2)
     A = KX_2 - E
     qsqr,W = eigen(Symmetric(A));
@@ -56,7 +53,6 @@ function rcwa_TE(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64,
 
     AA = [[M1 M2]; [M3 M4]]
     nc = n1*cos(θ)
-    #CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
     vt = 1.0im*(nc + @views y1[ind0])
     VD = complex.(zeros(2*M))
     VD[ind0] = vt
@@ -66,39 +62,41 @@ function rcwa_TE(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64,
     WX = W*X
     VT = [WX W]*VC
     VR = [W WX]*VC - Vinc
-    #nc = n1*cos(θ)
     DR::Array{Float64} = abs2.(VR) .* real(y1./nc)
     DT::Array{Float64} = abs2.(VT) .* real(y2./nc)
-    #DR::Array{Float64} = Array(abs2.(VR) .* real(y1./nc))
-    #DT::Array{Float64} = Array(abs2.(VT) .* real(y2./nc))
     return DR,DT
 end
 
-function rcwa_TM(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64, 
-    n1::Float64, n2::Float64, λ::Float64, θ::Float64, N::Int64)
+function rcwa_TM(p::T, f::T, d::T, nr::T, ng::T,
+    n1::T, n2::T, λ::T, θ::T, N::Integer) where {T<:AbstractFloat}
 
-    
     M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
     k0 = 2*pi/λ
+    ieps0 = 1/nr^2*f + 1/ng^2*(1-f)
+    iEps = [(1/nr^2-1/ng^2) * sinc(f*i) * f for i=1:(2*N)]
+    P = SymmetricToeplitz([[ieps0];iEps])
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = Toeplitz([[eps0];Eps],[[eps0];Eps])
+    E = SymmetricToeplitz([[eps0];Eps])
+    chol = cholesky(E)
+    L = chol.L
+    U = chol.U
     kx = [n1 * sin(θ) - i * (λ/p) for i=-N:N]
     kx_2 = kx.^2
     KX = Diagonal(kx)
-    EB = E*KX*(E\KX) - E
-    qsqr,W = eigen(EB);
-    #display(Array(-qsqr)[1:3])
+    EB = U*(KX*P*KX - I)*L
+    qsqr,W0 = eigen(Symmetric(EB));
+    W = L*W0
     q = sqrt.(complex.(qsqr))
     Q = Diagonal(q)
-    V = (E\W)*Q
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
+    V = (U\W0)*Q
     X = Diagonal(exp.(-k0*d.*q))
-    y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
+    #y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
+    y1 = sqrt_m.(n1^2 .- kx_2) ./ n1^2
     Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
+    #y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
+    y2 = sqrt_m.(n2^2 .- kx_2) ./ n2^2
     Y2 = Diagonal(y2)
     Y1W = 1.0im.*(Y1*W)
     M1 = Y1W + V
@@ -108,8 +106,6 @@ function rcwa_TM(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64,
     M4 = Y2W + V
 
     AA = [[M1 M2]; [M3 M4]]
-    #nc = cos(θ)/n1
-    #CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
     vt = 1.0im*(cos(θ)/n1 + @views y1[ind0])
     VD = complex.(zeros(2*M))
     VD[ind0] = vt
@@ -125,35 +121,28 @@ function rcwa_TM(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64,
     return DR,DT
 end
 
-function fast_rcwa_TE(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64, 
-    n1::Float64, n2::Float64, λ::Float64, θ::Float64, N::Int64, Nc::Int64)
+function fast_rcwa_TE(p::T, f::T, d::T, nr::T, ng::T,
+    n1::T, n2::T, λ::T, θ::T, N::Integer, Nc::Integer) where {T<:AbstractFloat}
 
-    #M = 2*N+1 #total number of diffraction orders
     ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
     k0 = 2*pi/λ
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = Toeplitz([[eps0];Eps],[[eps0];Eps])
+    E = SymmetricToeplitz([[eps0];Eps])
     kx = [n1 * sin(θ) - i * (λ/p) for i=-N:N]
     kx_2a = kx.^2
     KX_2 = Diagonal(kx_2a)
     A = KX_2 - E
-    #qsqr,w = eigen(Symmetric(Array(A)));
     M = 2*Nc+1 #total number of diffraction orders
-    qsqr,W = eigen(Symmetric(Array(A)), 1:M);
-    #display(Array(-qsqr)[1:3])
+    qsqr,W = eigen(Symmetric(A), 1:M);
     q = sqrt.(complex.(qsqr))
-    #display(q)
-    
-    #q = q[1:M]
+
     W = W[ind0-Nc:ind0+Nc,:]
     kx_2 = @views kx_2a[(ind0-Nc):(ind0+Nc)]
     ind0 = Nc+1 #new index of the 0th order
 
     Q = Diagonal(q)
     V = W*Q
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
     X = Diagonal(exp.(-k0*d.*q))
     y1 = map(sqrt_m, n1^2 .- kx_2)
     Y1 = Diagonal(y1)
@@ -169,7 +158,6 @@ function fast_rcwa_TE(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float
     AA = [[M1 M2]; [M3 M4]]
     nc = n1*cos(θ)
     vt = 1.0im*(nc + y1[ind0])
-    #CUDA.@allowscalar vt = 1.0im*(nc + view(y1,ind0))
     VD = complex.(zeros(2*M))
     VD[ind0] = vt
     VC = AA \ VD #solve A*VC = VD
@@ -178,43 +166,41 @@ function fast_rcwa_TE(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float
     WX = W*X
     VT = [WX W]*VC
     VR = [W WX]*VC - Vinc
-    #nc = n1*cos(θ)
     DR::Array{Float64} = abs2.(VR) .* real(y1./nc)
     DT::Array{Float64} = abs2.(VT) .* real(y2./nc)
     return DR,DT
 end
 
-function fast_rcwa_TM(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float64, 
-    n1::Float64, n2::Float64, λ::Float64, θ::Float64, N::Int64, Nc::Int64)
-    #M = 2*N+1 #total number of diffraction orders
+function fast_rcwa_TM(p::T, f::T, d::T, nr::T, ng::T,
+    n1::T, n2::T, λ::T, θ::T, N::Integer, Nc::Integer) where {T<:AbstractFloat}
     ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
     k0 = 2*pi/λ
+    ieps0 = 1/nr^2*f + 1/ng^2*(1-f)
+    iEps = [(1/nr^2-1/ng^2) * sinc(f*i) * f for i=1:(2*N)]
+    P = SymmetricToeplitz([[ieps0];iEps])
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = Toeplitz([[eps0];Eps],[[eps0];Eps])
+    E = SymmetricToeplitz([[eps0];Eps])
+    chol = cholesky(E)
+    L = chol.L
+    U = chol.U
     kx = [n1 * sin(θ) - i * (λ/p) for i=-N:N]
     kx_2a = kx.^2
     KX = Diagonal(kx)
-    EB = E*KX*(E\KX) - E #EB is not Symmetric
+    EB = U*(KX*P*KX - I)*L
     M = 2*Nc+1 #total number of diffraction orders
-    vals,vecs = eigen(EB);
-    #qsqr,w = eigen(Symmetric(Array(EB)), 1:M);
-    #vals = eigvals(EB)
-    #vecs = eigvecs(EB)
-    qsqr = @views vals[1:M]
-    w = @views vecs[:,1:M]
-    #display(Array(-qsqr)[1:3])
+    qsqr,W0 = eigen(Symmetric(EB), 1:M)
+    # This MKL approximation restricts the transformed basis before recovering W.
+    W0 = W0[ind0-Nc:ind0+Nc,:]
+    LL = LowerTriangular(L[1:M,1:M])
+    UU = UpperTriangular(U[1:M,1:M])
+    W = LL*W0
     q = sqrt.(complex.(qsqr))
-    W = @views w[ind0-Nc:ind0+Nc,:]
     kx_2 = @views kx_2a[(ind0-Nc):(ind0+Nc)]
     ind0 = Nc+1 #new index of the 0th order
 
-    
     Q = Diagonal(q)
-    EE = @views E[1:M,1:M]
-    V = (EE\W)*Q
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
+    V = (UU\W0)*Q
     X = Diagonal(exp.(-k0*d.*q))
     y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
     Y1 = Diagonal(y1)
@@ -228,8 +214,6 @@ function fast_rcwa_TM(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float
     M4 = Y2W + V
 
     AA = [[M1 M2]; [M3 M4]]
-    #nc = cos(θ)/n1
-    #CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
     vt = 1.0im*(cos(θ)/n1 + @views y1[ind0])
     VD = complex.(zeros(2*M))
     VD[ind0] = vt
@@ -245,26 +229,87 @@ function fast_rcwa_TM(p::Float64, f::Float64, d::Float64, nr::Float64, ng::Float
     return DR,DT
 end
 
-function modes_TE(p::Float64, f::Float64, nr::Float64, ng::Float64, 
-    n1::Float64, n2::Float64, λ::Float64, θ::Float64, O1::Int64, O2::Int64)
+function modes_TE(p::T, f::T, nr::T, ng::T,
+    n1::T, n2::T, λ::T, θ::T, O1::Integer, O2::Integer) where {T<:AbstractFloat}
 
     M = O2-O1+1 #total number of diffraction orders
-    #ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
     k0 = 2*pi/λ
     eps0 = nr^2*f + ng^2*(1-f)
     Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(M-1)]
-    E = Toeplitz([[eps0];Eps],[[eps0];Eps])
+    E = SymmetricToeplitz([[eps0];Eps])
     kx = [n1 * sin(θ) - i * (λ/p) for i=O1:O2]
     kx_2 = kx.^2
-    #KX = Diagonal(kx)
     KX_2 = Diagonal(kx.^2)
     A = KX_2 - E
     qsqr,w = eigen(Symmetric(A));
-    #display(Array(-qsqr)[1:3])
     q = sqrt.(complex.(-qsqr))
     for i = 1:M
-        s = abs(@views(q[i]))*norm(@views(w[:,i]))
+        s = norm(@views(w[:,i]))
+        w[:,i] ./= s
+    end
+    return q,w
+end
+
+function xcorr_centered(x::AbstractVector{T}, y::AbstractVector{T}, o1::Integer, o2::Integer) where T
+    # 1. 物理长度检查
+    o1, o2 = Int(o1), Int(o2)
+    L = o2 - o1 + 1
+    @assert length(x) == L && length(y) == L "Input vectors must have length o2 - o1 + 1"
+
+    # 2. 结果向量，长度也是 L (对应 k 从 o1 到 o2)
+    out = Vector{T}(undef, L)
+
+    # 3. 遍历结果数组的物理下标 idx (1 -> L)
+    @inbounds for idx in 1:L
+        # 将物理下标 idx 映射回逻辑滞后 k
+        # idx=1 对应 k=o1; idx=L 对应 k=o2
+        k = o1 + (idx - 1)
+
+        # 4. 计算重叠区域的物理索引范围（消除内层 if）
+        # x的有效范围: [1, L]
+        # y的有效范围: [1+k, L+k]
+        start_i = max(1, 1 + k)
+        end_i   = min(L, L + k)
+
+        s = zero(T)
+
+        # 5. SIMD 累加
+        # 编译器会自动优化成向量指令，因为内存访问是连续的
+        @simd for i in start_i:end_i
+            s += x[i] * conj(y[i-k])
+        end
+
+        out[idx] = s
+    end
+    return out
+end
+
+function modes_TM(p::T, f::T, nr::T, ng::T,
+    n1::T, n2::T, λ::T, θ::T, O1::Integer, O2::Integer) where {T<:AbstractFloat}
+
+    M = O2-O1+1 #total number of diffraction orders
+    k0 = 2*pi/λ
+    eps0 = nr^2*f + ng^2*(1-f)
+    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(M-1)]
+    ieps0 = 1/nr^2*f + 1/ng^2*(1-f)
+    # The modal norm uses the full difference range, independent of the order origin.
+    iEps = [ieps0; [(inv(nr^2)-inv(ng^2))*sinc(f*i)*f for i in 1:M-1]]
+    P = SymmetricToeplitz(iEps)
+    E = SymmetricToeplitz([[eps0];Eps])
+    chol = cholesky(E)
+    L = chol.L
+    U = chol.U
+    kx = [n1 * sin(θ) - i * (λ/p) for i=O1:O2]
+    kx_2 = kx.^2
+    KX = Diagonal(kx)
+    Z = L\(KX*L)
+    EB = Z' * Z - U * L #EB is Symmetric
+    qsqr,w0 = eigen(Symmetric(EB));
+    w = L * w0
+    q = sqrt.(complex.(-qsqr))
+    for i = 1:M
+        v = w[:,i]
+        s = sqrt(dot(v,P*v))
         w[:,i] ./= s
     end
     return q,w
