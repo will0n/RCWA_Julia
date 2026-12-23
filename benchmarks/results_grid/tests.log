@@ -1,0 +1,61 @@
+julia --project=. --threads=16 test/grid.jl
+Test Summary:                                 | Pass  Total  Time
+Period/depth grids against Float64 references |  612    612  4.3s
+Test Summary:                                 | Pass  Total   Time
+Period/depth grids against Float64 references |  611    611  19.1s
+Test Summary:                                | Pass  Total  Time
+Grid GPU eigensolvers and incomplete batches |   20     20  2.8s
+
+julia --project=. --threads=16 test/mkl.jl
+Test Summary:            | Pass  Total   Time
+CPU single-layer solvers |  296    296  12.6s
+Test Summary:             | Pass  Total  Time
+CPU modes and correlation |  204    204  5.2s
+Test Summary:                             | Pass  Total  Time
+CPU order bounds and factorization errors |   23     23  0.1s
+
+julia --project=. --threads=16 -e 'include("test/scan_eigen.jl"); include("test/ipt.jl"); include("test/propagation.jl"); include("test/tm.jl")'
+Test Summary:        | Pass  Total  Time
+Outgoing square root |    3      3  0.1s
+Test Summary:                      | Pass  Total   Time
+RCWA CUDA versus Float64 reference |  160    160  28.5s
+Test Summary:                                         | Pass  Total  Time
+Batched Jacobi independent points and full eigenpairs |  654    654  4.1s
+Test Summary:                      | Pass  Total  Time
+Batched status isolation and reuse |   16     16  0.7s
+Test Summary:                                       | Pass  Total  Time
+Davidson parameter continuation and lowest spectrum | 1648   1648  5.1s
+Test Summary:                            | Pass  Total  Time
+GPU scan assembly and complete RCWA scan |  279    279  2.5s
+Test Summary:                                   | Pass  Total  Time
+Davidson bad seeds, failure recovery, and reset |   88     88  3.5s
+Test Summary:                                    | Pass  Total  Time
+CPU scan worker consistency and buffer contracts |  113    113  0.2s
+Test Summary:  | Pass  Total  Time
+IPT eigenpairs |  172    172  7.7s
+Test Summary:                         | Pass  Total  Time
+IPT batch, fallback and invalid input |   54     54  1.0s
+Test Summary:                                          | Pass  Total  Time
+81 harmonics, mixed acceptance and GPU Jacobi recovery |  110    110  1.4s
+Test Summary:     | Pass  Total  Time
+IPT RCWA and scan |   20     20  0.6s
+Test Summary:                               | Pass  Total  Time
+Pivoted batched solves with one complex RHS |   40     40  0.6s
+Test Summary:                                 | Pass  Total  Time
+Scan propagation versus pointwise and Float64 |   94     94  1.8s
+Test Summary:                    | Pass  Total  Time
+Scan backends and supplied modes |   18     18  1.6s
+Test Summary:              | Pass  Total  Time
+TM scalar and paired scans |  225    225  3.0s
+Test Summary:                      | Pass  Total  Time
+TM full-basis modes and truncation |  318    318  1.3s
+Test Summary:                                                     | Pass  Total  Time
+Transformed Jacobi row tiling, untruncated fields and P placement |   22     22  2.0s
+Test Summary:        | Pass  Total  Time
+TM invalid arguments |    7      7  0.0s
+Test Summary:                            | Pass  Total  Time
+Default solver and native Integer orders |   11     11  0.2s
+
+julia --project=. --threads=16 test/mkl_cuda.jl
+Test Summary:                      | Pass  Total   Time
+TM MKL versus CUDA physical fields |   48     48  17.2s

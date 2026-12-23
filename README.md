@@ -45,6 +45,41 @@ Ript, Tipt = fast_rcwa_TE(params..., waves, angles, 40, 5; eigensolver=:ipt)
 
 物理参数使用 Float32，级次使用整数。TE 的 IPT 适用于 2 ≤ N ≤ 40 且 Nc ≤ min(9,N)，未通过验收的点自动回退到 GPU Jacobi。当前实现面向实数正折射率。高对比材料和截止附近应检查 N、Nc 的收敛性。更多接口见[求解器说明](experimental/README.md)。
 
+## 周期 × 深度网格
+
+四个入口文件 `rcwa_MKL.jl`、`rcwa_appl.jl`、`rcwa_CUDA.jl`、`rcwa_metal.jl` 都提供 `rcwa_TE_grid` 和 `rcwa_TM_grid`。在单独会话中选一个入口加载。
+
+```julia
+include("rcwa_MKL.jl")  # 或选择另一个后端
+using LinearAlgebra
+BLAS.set_num_threads(1)  # 外层按周期并行时，避免 BLAS 嵌套并行
+periods, depths = 604:4:1000, 304:4:700
+args = (periods, depths, 0.3, 1.457, 1.0, 1.0, 1.457, 632.8, 15)
+opts = (; incidence=:littrow, orders=-2:2, workers=Threads.nthreads())
+DR, DT = rcwa_TE_grid(args...; opts...)
+DRtm, DTtm = rcwa_TM_grid(args...; opts..., factorization=:li)
+# 如已安装 Plots
+# using Plots
+# contourf(depths, periods, 100 .* Array(DT[:,:,3]), xlabel="Depth (nm)", ylabel="Period (nm)")
+```
+
+- 两个轴取笛卡尔积。输出为 `(length(periods), length(depths), length(orders))`，级次顺序与 `orders` 一致。CPU 返回 Float64 数组，CUDA 和 Metal 返回设备上的 Float32 数组。
+- `incidence=:littrow` 为正角一级 Littrow，θ=asin(λ/(2n₁p))。也可传固定弧度值或与周期一一对应的角度向量。
+- 默认 `Nc=N`，保留全阶模态。`orders` 仅筛选输出，默认取 `-Nc:Nc`。若设置小于 N 的 Nc，应检查截断收敛。TM 网格在四个后端统一默认 `:li`，支持 `:strict` 和 `:direct_p`。
+- 默认 `workers=1`、`eigensolver=:cpu`。GPU 后端可用 `:jacobi`（N ≤ 40），TE 还支持 `:ipt`（2 ≤ N ≤ 40，Nc ≤ 9）。`batch_size=1024` 限制 GPU 每次传播的系统数，不限制整张网格，模态按周期保留。CPU 按周期分配任务，不使用此显存参数。
+
+[调用示例](examples/littrow_te.jl) · [本机速度及精度报告](benchmarks/REPORT_GRID.md)。Windows 运行 `julia --project=. --threads=auto test/grid.jl`；macOS 运行 `julia --project=apple --threads=auto test/grid.jl`。
+
+在上例的 `opts` 基础上增加 `Nc`，即可采用与 `fast_rcwa_TE`、`fast_rcwa_TM` 相同的模态截断顺序。下面从 31 阶本征问题中保留 11 个模态用于边界匹配，仍然只输出 5 个级次。请用全阶结果检查截断误差。
+
+```julia
+fastopts = (; opts..., Nc=5)
+DR5, DT5 = rcwa_TE_grid(args...; fastopts...)
+DRtm5, DTtm5 = rcwa_TM_grid(args...; fastopts..., factorization=:li)
+```
+
+Mac 上的 100×100 对照可运行 `julia --project=apple --threads=auto benchmarks/apple_grid.jl`。详见[基准说明](benchmarks/README.md)。
+
 ## CPU 版 MKL 求解器
 
 [rcwa_MKL.jl](rcwa_MKL.jl) 可在不使用 GPU 的环境中独立运行。请在新的 Julia 会话中加载，避免与 CUDA 版同名方法相互覆盖。物理参数应统一使用 Float32 或 Float64，衍射效率返回 Float64 向量。
