@@ -78,92 +78,24 @@ function cuda_toeplitz(c::AbstractVector, r::AbstractVector)
     return T_gpu
 end
 
-"""
-    rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Integer)
-
-    p for period, f for fill factor, d for depth
-    nr,ng,n1,n2 for refractive indices of ridge, groove, incident and output sides
-    λ for incident wavelength, θ for incident angle, N for max diffraction order
-    unit of p, d, λ should be same
-"""
-function rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Integer)
-
-    N = Int(N)
-    N >= 0 || throw(ArgumentError("expected N >= 0"))
-    M = 2*N+1 #total number of diffraction orders
-    ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2f0*Float32(pi)/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
-    orders = CuArray(collect(Int32(-N):Int32(N)))
-    kx0, step = n1*sin(θ), λ/p
-    kx = @. kx0 - orders*step
-    kx_2 = kx.^2
-    #KX = Diagonal(kx)
-    KX_2 = Diagonal(kx_2)
-    A = KX_2 - E
-    qsqr,w = eigen(Symmetric(Array(A)));
-    q = sqrt.(complex.(qsqr))
-
-    q_gpu = CuArray(q)
-    W = CuArray(w)
-    V = W .* reshape(q_gpu, 1, :)
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*q_gpu))
-    y1 = map(sqrt_m, n1^2 .- kx_2)
-    Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)
-    Y2 = Diagonal(y2)
-    Y1W = ComplexF32(0, 1).*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = ComplexF32(0, 1).*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    AA = [[M1 M2]; [M3 M4]]
-    nc = n1*cos(θ)
-    #CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + y1[ind0])
-    CUDA.@allowscalar vt = ComplexF32(0, 1)*(nc + @views y1[ind0])
-    VDa = zeros(ComplexF32, 2*M)
-    VDa[ind0] = vt
-    VD = CuArray(VDa)
-    VC = AA \ VD #solve A*VC = VD
-    Vinca = zeros(ComplexF32, M)
-    Vinca[ind0] = one(ComplexF32)
-    Vinc = CuArray(Vinca)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    #nc = n1*cos(θ)
-    DR::CuArray{Float32} = abs2.(VR) .* real(y1./nc)
-    DT::CuArray{Float32} = abs2.(VT) .* real(y2./nc)
-    #DR::Array{Float32} = Array(abs2.(VR) .* real(y1./nc))
-    #DT::Array{Float32} = Array(abs2.(VT) .* real(y2./nc))
-    return DR,DT
-end
-
-"Full-order TM with Li factorization and MKL by default. Use :strict for the previous operator."
-function rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
-                 n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Integer;
-                 eigensolver=:cpu, factorization=:li)
-    fast_rcwa_TM(p,f,d,nr,ng,n1,n2,λ,θ,N,N;eigensolver,factorization)
-end
+Base.include(@__MODULE__, joinpath(@__DIR__, "common/full_order.jl"))
 
 # Eigensolver callback contract: (A_gpu, k, rows) -> (lowest_values, vectors[rows,:]).
 # Defaults to MKL. Experimental GPU solvers can be supplied without changing TM.
 function _te_cpu_modes(A, k, rows)
-    F = eigen(Symmetric(Array(A)), 1:k)
-    return F.values, F.vectors[rows,:]
+    H = Symmetric(Array(A))
+    F = k == size(A,1) ? eigen!(H) : eigen!(H, 1:k)
+    return F.values, length(rows) == size(A,1) ? F.vectors : F.vectors[rows,:]
 end
 
 function _te_modes(solver, A, k, rows)
     solver === :ipt && return SmallTEEigen.ipt(A,k,rows)
-    solver === :jacobi && return SmallTEEigen.jacobi(A,k,rows;compact=true)
+    if solver === :jacobi
+        k < size(A,1) && return SmallTEEigen.jacobi(A,k,rows;compact=true)
+        # Reuse the scan solver's row tiling for full 81×81 eigenvectors.
+        l,V = te_scan_modes(reshape(A,size(A)...,1),(k-1)÷2;backend=:jacobi)
+        return vec(l),reshape(V,length(rows),k)
+    end
     solver === :cpu && return _te_cpu_modes(A,k,rows)
     solver isa Symbol && throw(ArgumentError("unknown TE eigensolver $solver"))
     return solver(A,k,rows)

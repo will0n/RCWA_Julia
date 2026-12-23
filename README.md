@@ -13,6 +13,7 @@ julia --project=. test/partial_eigen.jl
 julia --project=. test/ipt.jl
 julia --project=. test/propagation.jl
 julia --project=. test/tm.jl
+julia --project=. test/full_wrappers.jl
 ```
 
 以上 GPU 测试需要可用的 CUDA 设备。独立 MKL 测试见下文。Apple 芯片请使用下方的 [Apple 独立环境](#apple-独立环境)。其他专项实验的运行方式见 [基准说明](benchmarks/README.md)。
@@ -29,6 +30,10 @@ params = (1f0, .37f0, .21f0, 1.65f0, 1.1f0, 1f0, 1.2f0)
 rte, tte = fast_rcwa_TE(params..., .71f0, .11f0, 40, 5)
 rtm, ttm = fast_rcwa_TM(params..., .71f0, .11f0, 40, 5)
 
+# 全阶调用直接转发给 fast_rcwa_TE / fast_rcwa_TM，Nc 与 N 均为 15
+rfull, tfull = rcwa_TE(params..., .71f0, .11f0, 15; eigensolver=:jacobi)
+rli, tli = rcwa_TM(params..., .71f0, .11f0, 15; factorization=:li)
+
 waves = collect(range(.68f0, .74f0; length=128))
 angles = fill(.11f0, length(waves))
 R, T = fast_rcwa_TM(params..., waves, angles, 40, 5)
@@ -39,7 +44,9 @@ Rgpu, Tgpu = fast_rcwa_TM(params..., waves, angles, 40, 5; eigensolver=:jacobi)
 Ript, Tipt = fast_rcwa_TE(params..., waves, angles, 40, 5; eigensolver=:ipt)
 ```
 
-波长、周期和深度使用相同长度单位，角度使用弧度。N 为傅里叶级次上限，Nc 为保留的中心级次上限，输出含 `2Nc+1` 个级次。扫描按波长和角度的下标配对，GPU 输出矩阵的每列对应一个点。全阶计算可调用 `rcwa_TE` 或 `rcwa_TM`，也可令 Nc=N。
+波长、周期和深度使用相同长度单位，角度使用弧度。N 为傅里叶级次上限，Nc 为保留的中心级次上限，输出含 `2Nc+1` 个级次。扫描按波长和角度的下标配对，GPU 输出矩阵的每列对应一个点。
+
+四个后端共用[全阶入口](common/full_order.jl)。`rcwa_TE(args..., N; kwargs...)` 等价于 `fast_rcwa_TE(args..., N, N; kwargs...)`，TM 同理。参数类型、可用关键字及默认值由对应的快速入口决定。全阶 TE 选择 IPT 时仍需满足 `2 ≤ N ≤ 9`，不会自动降低阶数。
 
 特征求解默认使用 MKL（`:cpu`）。批量计算可设置 `workers` 并使用 Julia 多线程。TE 可选择 `eigensolver=:ipt` 或 `:jacobi`，TM 可选择 `:jacobi`，GPU Jacobi 支持 N ≤ 40。TM 默认使用 Li 逆规则（`factorization=:li`），可用 `:strict` 对照旧版离散，或用 `:direct_p` 比较直接乘积。
 
@@ -105,6 +112,7 @@ MKL 的 `rcwa_TM`、`fast_rcwa_TM` 和 `modes_TM` 与 CUDA 的 TM 求解器采�
 julia --project=apple -e 'using Pkg; Pkg.instantiate()'
 julia test/dynamic_loading.jl
 julia --project=apple test/appl.jl
+julia --project=apple test/full_wrappers.jl
 julia --project=apple --threads=4 test/metal.jl
 julia --project=apple --threads=4 benchmarks/apple_compare.jl
 julia --project=apple --threads=4 benchmarks/apple_precision.jl

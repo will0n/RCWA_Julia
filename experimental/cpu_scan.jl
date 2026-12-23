@@ -24,7 +24,8 @@ function solve_chunk!(outvalues, outvectors, A, k, rows, firstpoint, lastpoint)
     buffer = Matrix{Float32}(undef, size(A,1), size(A,2))
     for point in firstpoint:lastpoint
         copyto!(buffer, view(A, :, :, point))
-        factor = eigen!(Symmetric(buffer), 1:k)
+        H = Symmetric(buffer)
+        factor = k == size(buffer,1) ? eigen!(H) : eigen!(H, 1:k)
         copyto!(view(outvalues, :, point), factor.values)
         copyto!(view(outvectors, :, :, point), view(factor.vectors, rows, :))
     end

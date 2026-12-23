@@ -8,12 +8,7 @@ Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_modes.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_solver.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_grid.jl"))
 
-"Full-order TM diffraction. The default uses Li's inverse rule."
-function rcwa_TM(p::T, f::T, d::T, nr::T, ng::T,
-                 n1::T, n2::T, λ::T, θ::T, N::Integer;
-                 factorization=:li) where {T<:AbstractFloat}
-    fast_rcwa_TM(p,f,d,nr,ng,n1,n2,λ,θ,N,N;factorization)
-end
+Base.include(@__MODULE__, joinpath(@__DIR__, "common/full_order.jl"))
 
 """
     fast_rcwa_TM(..., N, Nc; factorization=:li)

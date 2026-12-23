@@ -119,14 +119,3 @@ function fast_rcwa_TM(p::T,f::T,d::T,nr::T,ng::T,n1::T,n2::T,w::T,a::T,N::Intege
     factorization === :legacy && return ApplScalar.fast_rcwa_TM(p,f,d,nr,ng,n1,n2,w,a,N,Nc)
     map(vec,fast_rcwa_TM(p,f,d,nr,ng,n1,n2,[w],[a],N,Nc;factorization))
 end
-
-function rcwa_TM(p::T,f::T,d::T,nr::T,ng::T,n1::T,n2::T,w::T,a::T,N::Integer;
-                 factorization=:legacy) where {T<:AbstractFloat}
-    factorization === :legacy && return ApplScalar.rcwa_TM(p,f,d,nr,ng,n1,n2,w,a,N)
-    fast_rcwa_TM(p,f,d,nr,ng,n1,n2,w,a,N,N;factorization)
-end
-
-rcwa_TE(p,f,d,nr,ng,n1,n2,w::AbstractVector,a::AbstractVector,N::Integer;kwargs...) =
-    fast_rcwa_TE(p,f,d,nr,ng,n1,n2,w,a,N,N;kwargs...)
-rcwa_TM(p,f,d,nr,ng,n1,n2,w::AbstractVector,a::AbstractVector,N::Integer;kwargs...) =
-    fast_rcwa_TM(p,f,d,nr,ng,n1,n2,w,a,N,N;kwargs...)

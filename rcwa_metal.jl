@@ -187,7 +187,4 @@ function fast_rcwa_TM(p::Float32,f::Float32,d::Float32,nr::Float32,ng::Float32,
     return vec(r),vec(t)
 end
 
-rcwa_TE(p,f,d,nr,ng,n1,n2,wave,angle,N::Integer;kwargs...) =
-    fast_rcwa_TE(p,f,d,nr,ng,n1,n2,wave,angle,N,N;kwargs...)
-rcwa_TM(p,f,d,nr,ng,n1,n2,wave,angle,N::Integer;kwargs...) =
-    fast_rcwa_TM(p,f,d,nr,ng,n1,n2,wave,angle,N,N;kwargs...)
+Base.include(@__MODULE__, joinpath(@__DIR__, "common/full_order.jl"))

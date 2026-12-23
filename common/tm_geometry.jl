@@ -59,7 +59,7 @@ function _tm_cpu_chunk!(vals,W,coeff,Srows,params,points)
             H[i,j] = _tm_entry(coeff,i,j,a*a,a*step,step*step)
         end
         # Only the upper triangle of the scratch buffer is populated.
-        F = eigen!(Symmetric(H,:U),1:k)
+        F = k == n ? eigen!(Symmetric(H,:U)) : eigen!(Symmetric(H,:U),1:k)
         mul!(cropped,Srows,F.vectors)
         copyto!(view(vals,:,b),F.values)
         copyto!(view(W,:,:,b),cropped)
