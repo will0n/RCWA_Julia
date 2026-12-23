@@ -34,7 +34,7 @@ function partial_main()
             "davidson_maxiter"=>40,"precision_gate"=>"value error <1e-4, full absolute eigenpair residual <2e-4, orthogonality <2e-4",
             "timing"=>"Randomized interleaved synchronized wall time. Every GPU call is synchronized, including within repeats. Assembly, pre-call GC and synchronization excluded. Reuse jobs omit host status checking; checked jobs include allocation, cropping and status checking. No clock locking. All starts are cold eigensolver starts, not warmed eigenvectors.",
             "parameters"=>"p=1, f=.37, nr=1.65, ng=1.1, n1=1, n2=1.2, d=.21, wavelength=.71, theta=.11",
-            "jacobi_sha256"=>bytes2hex(sha256(read(joinpath(@__DIR__,"..","experimental","small_eigen.jl")))),
+            "jacobi_sha256"=>bytes2hex(sha256(read(joinpath(@__DIR__,"..","cuda","eigen.jl")))),
             "davidson_sha256"=>bytes2hex(sha256(read(joinpath(@__DIR__,"..","experimental","davidson.jl"))))))
     end
     raw = open(joinpath(out,"samples.csv"),"w")

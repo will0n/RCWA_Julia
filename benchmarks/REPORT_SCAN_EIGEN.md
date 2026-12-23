@@ -148,4 +148,4 @@ julia --threads=16 benchmarks/scan_eigen.jl --confirm
 `results_scan_eigen*/samples.csv` 保存全部墙钟样本；`summary.csv` 保存中位数、
 p10/p90；`accuracy.csv` 保存逐点误差、状态和迭代次数；`environment.toml`
 保存线程配置、计时边界和源码 SHA-256。使用方式见
-[实验接口说明](../experimental/README.md#parameter-scans-batched-jacobi-and-davidson-continuation)。
+[实验接口说明](../cuda/README.md#parameter-scans-batched-jacobi-and-davidson-continuation)。

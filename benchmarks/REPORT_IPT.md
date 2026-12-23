@@ -17,7 +17,7 @@ DR, DT = fast_rcwa_TE(args...; eigensolver=:ipt)
 
 单点也可选 `:cpu`、`:jacobi` 或原有的函数回调。扫描用
 `fast_rcwa_TE_scan(...; backend=:ipt)`。支持 `2 ≤ N ≤ 40`、
-`0 ≤ Nc ≤ min(N,9)`。详见[接口和算法](../experimental/README.md)。
+`0 ≤ Nc ≤ min(N,9)`。详见[接口和算法](../cuda/README.md)。
 
 求解器对中心 5×5 主子块做 Jacobi 预对角化，保留原矩阵全部谐波，
 默认做 12 次自适应分母更新。为了在低阶截断下更可靠地排除漏模，

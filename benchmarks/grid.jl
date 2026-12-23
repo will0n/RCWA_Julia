@@ -33,7 +33,7 @@ function grid_bench()
             "timing"=>"Interleaved wall microseconds including assembly, modes and propagation. CUDA synchronized. MKL scalar loops parallelize periods. CUDA scalar uses a 10x10 uniform subset and three timed full sweeps after warmup. Baseline aab516c.",
             "accuracy"=>"Maximum absolute DR/DT differences over selected orders per period/depth. full vs MKL scalar; sample and full_cuda vs CUDA scalar.",
             "sha256"=>Dict(f=>bytes2hex(sha256(read(joinpath(ROOT,f)))) for f in
-                ("rcwa_MKL.jl","rcwa_CUDA.jl","common/grid.jl","common/cpu_grid.jl","common/device_grid.jl","common/tm_geometry.jl","experimental/te_scan.jl","te_propagation_kernels.jl","benchmarks/grid.jl"))))
+                ("rcwa_MKL.jl","rcwa_CUDA.jl","common/grid.jl","cpu/grid.jl","common/device_grid.jl","common/tm_geometry.jl","cuda/te_solver.jl","cuda/propagation.jl","benchmarks/grid.jl"))))
     end
     raw,summary,accuracy=[open(joinpath(out,f),"w") for f in
                           ("samples.csv","summary.csv","accuracy.csv")]

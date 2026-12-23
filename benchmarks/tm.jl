@@ -13,8 +13,8 @@ function tm_bench()
     out = quick ? mktempdir(;cleanup=false) : joinpath(@__DIR__,"results_tm")
     mkpath(out)
     files=["rcwa_CUDA.jl","benchmarks/tm.jl","benchmarks/pointwise_tm.jl",
-           "test/tm_reference.jl","experimental/small_eigen.jl","common/jacobi_kernel.jl","experimental/batched_jacobi.jl",
-           "experimental/tm_scan.jl","common/tm_geometry.jl","experimental/te_scan.jl","te_propagation_kernels.jl"]
+           "test/tm_reference.jl","cuda/eigen.jl","common/jacobi_kernel.jl","cuda/batched_jacobi.jl",
+           "cuda/tm_solver.jl","common/tm_geometry.jl","cuda/te_solver.jl","cuda/propagation.jl"]
     open(joinpath(out,"environment.toml"),"w") do io
         TOML.print(io,Dict("julia"=>string(VERSION),"cuda"=>string(pkgversion(CUDA)),
             "gpu"=>CUDA.name(CUDA.device()),"blas"=>string(BLAS.get_config()),

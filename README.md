@@ -14,13 +14,38 @@ julia --project=. test/ipt.jl
 julia --project=. test/propagation.jl
 julia --project=. test/tm.jl
 julia --project=. test/full_wrappers.jl
+julia --project=. test/namespaces.jl
 ```
 
 以上 GPU 测试需要可用的 CUDA 设备。独立 MKL 测试见下文。Apple 芯片请使用下方的 [Apple 独立环境](#apple-独立环境)。其他专项实验的运行方式见 [基准说明](benchmarks/README.md)。
 
+## 加载后端与命名空间
+
+根目录的四个入口只加载各自的模块和[兼容层](common/compat.jl)。可在同一个 Julia 会话中按平台加载多个后端。
+
+| 兼容入口 | 模块 | 主要实现 |
+|---|---|---|
+| [rcwa_MKL.jl](rcwa_MKL.jl) | `RCWA_MKL` | [cpu/mkl.jl](cpu/mkl.jl) |
+| [rcwa_CUDA.jl](rcwa_CUDA.jl) | `RCWA_CUDA` | [cuda/cuda.jl](cuda/cuda.jl) |
+| [rcwa_appl.jl](rcwa_appl.jl) | `RCWA_Appl` | [apple/accelerate.jl](apple/accelerate.jl) |
+| [rcwa_metal.jl](rcwa_metal.jl) | `RCWA_Metal` | [apple/metal.jl](apple/metal.jl) |
+
+```julia
+include("rcwa_MKL.jl")
+include("rcwa_CUDA.jl")
+args = (1., .37, .21, 1.65, 1.1, 1., 1.2, .71, .11)
+r, t = RCWA_MKL.fast_rcwa_TM(args..., 40, 5)
+rg, tg = RCWA_CUDA.fast_rcwa_TM(Float32.(args)..., 40, 5; eigensolver=:jacobi)
+@assert rcwa_TM === RCWA_MKL.rcwa_TM
+```
+
+旧式 `include` 后可以继续直接调用。重复加载同一入口会复用现有模块。已存在的名字保持原绑定，同名函数由最先加载的后端提供。多后端代码建议始终写模块前缀。若希望完全不引入无前缀函数，直接加载表中“主要实现”列的模块文件，如 `include("cuda/cuda.jl")`，随后用 `RCWA_CUDA.rcwa_TE(...)`。
+
+`cpu/` 存放 CPU 标量求解、模态和网格，`cuda/` 存放 TE、TM、传播、Jacobi 与 IPT，`apple/` 存放 Apple 专用实现。`common/` 存放全阶入口、几何、网格与共享内核。`experimental/` 只保留可选实验求解器和旧路径兼容入口。见[重构前后验证](benchmarks/REPORT_LAYOUT.md)。
+
 ## 使用
 
-在 Julia 中从仓库根目录加载
+以下示例分别假设在新会话中单独加载对应入口。
 
 ```julia
 include("rcwa_CUDA.jl")
@@ -50,11 +75,11 @@ Ript, Tipt = fast_rcwa_TE(params..., waves, angles, 40, 5; eigensolver=:ipt)
 
 特征求解默认使用 MKL（`:cpu`）。批量计算可设置 `workers` 并使用 Julia 多线程。TE 可选择 `eigensolver=:ipt` 或 `:jacobi`，TM 可选择 `:jacobi`，GPU Jacobi 支持 N ≤ 40。TM 默认使用 Li 逆规则（`factorization=:li`），可用 `:strict` 对照旧版离散，或用 `:direct_p` 比较直接乘积。
 
-物理参数使用 Float32，级次使用整数。TE 的 IPT 适用于 2 ≤ N ≤ 40 且 Nc ≤ min(9,N)，未通过验收的点自动回退到 GPU Jacobi。当前实现面向实数正折射率。高对比材料和截止附近应检查 N、Nc 的收敛性。更多接口见[求解器说明](experimental/README.md)。
+物理参数使用 Float32，级次使用整数。TE 的 IPT 适用于 2 ≤ N ≤ 40 且 Nc ≤ min(9,N)，未通过验收的点自动回退到 GPU Jacobi。当前实现面向实数正折射率。高对比材料和截止附近应检查 N、Nc 的收敛性。更多接口见[求解器说明](cuda/README.md)。
 
 ## 周期 × 深度网格
 
-四个入口文件 `rcwa_MKL.jl`、`rcwa_appl.jl`、`rcwa_CUDA.jl`、`rcwa_metal.jl` 都提供 `rcwa_TE_grid` 和 `rcwa_TM_grid`。在单独会话中选一个入口加载。
+四个入口文件 `rcwa_MKL.jl`、`rcwa_appl.jl`、`rcwa_CUDA.jl`、`rcwa_metal.jl` 都提供 `rcwa_TE_grid` 和 `rcwa_TM_grid`。可通过各自的命名空间调用。
 
 ```julia
 include("rcwa_MKL.jl")  # 或选择另一个后端
@@ -89,7 +114,7 @@ Mac 上的 100×100 对照可运行 `julia --project=apple --threads=auto benchm
 
 ## CPU 版 MKL 求解器
 
-[rcwa_MKL.jl](rcwa_MKL.jl) 可在不使用 GPU 的环境中独立运行。请在新的 Julia 会话中加载，避免与 CUDA 版同名方法相互覆盖。物理参数应统一使用 Float32 或 Float64，衍射效率返回 Float64 向量。
+[rcwa_MKL.jl](rcwa_MKL.jl) 可在不使用 GPU 的环境中独立运行。与 CUDA 同时加载时使用 `RCWA_MKL` 前缀。物理参数应统一使用 Float32 或 Float64，衍射效率返回 Float64 向量。
 
 ```julia
 include("rcwa_MKL.jl")
@@ -106,13 +131,14 @@ MKL 的 `rcwa_TM`、`fast_rcwa_TM` 和 `modes_TM` 与 CUDA 的 TM 求解器采�
 
 ## Apple 独立环境
 
-在 macOS 上从仓库根目录运行以下命令。两个脚本分别在独立的 Julia 会话或模块中加载，避免同名方法相互覆盖。Apple 环境使用 AppleAccelerate、Metal 和 ToeplitzMatrices，本轮批量扫描在 Apple M4 Pro、Julia 1.13.5 上验证。
+在 macOS 上从仓库根目录运行以下命令。可同时使用 `RCWA_Appl` 和 `RCWA_Metal` 前缀。Apple 环境使用 AppleAccelerate、Metal 和 ToeplitzMatrices，本轮批量扫描在 Apple M4 Pro、Julia 1.13.5 上验证。
 
 ```sh
 julia --project=apple -e 'using Pkg; Pkg.instantiate()'
 julia test/dynamic_loading.jl
 julia --project=apple test/appl.jl
 julia --project=apple test/full_wrappers.jl
+julia --project=apple test/namespaces.jl
 julia --project=apple --threads=4 test/metal.jl
 julia --project=apple --threads=4 benchmarks/apple_compare.jl
 julia --project=apple --threads=4 benchmarks/apple_precision.jl

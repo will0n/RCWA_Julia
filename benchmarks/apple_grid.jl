@@ -172,7 +172,7 @@ function apple_grid_main()
     gpu=apple_grid_adapter(gm,Float32;device=true,synchronize=Metal.synchronize)
     env=Dict("platform"=>string(Sys.KERNEL),"metal"=>string(pkgversion(Metal)),
         "sha256"=>Dict(f=>bytes2hex(sha256(read(joinpath(root,f)))) for f in
-            ("rcwa_appl.jl","rcwa_metal.jl","common/grid.jl","common/cpu_grid.jl",
+            ("rcwa_appl.jl","rcwa_metal.jl","common/grid.jl","cpu/grid.jl",
              "common/device_grid.jl","common/tm_geometry.jl","apple/propagation.jl",
              "apple/cpu_scan.jl","apple/eigen.jl","benchmarks/apple_grid.jl")))
     Base.invokelatest(apple_grid_core,cpu,gpu;quick="--quick" in ARGS,environment=env)

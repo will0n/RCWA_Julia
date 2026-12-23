@@ -32,7 +32,7 @@ const THREADS = 128
 end
 
 include("../common/jacobi_kernel.jl")
-include("../experimental/ipt_kernel.jl")
+include("../common/ipt_kernel.jl")
 
 function _jacobi_batch!(values,vectors,status,A,tiles,transform,firstrow,offset,
                         ::Val{N},::Val{R}) where {N,R}
