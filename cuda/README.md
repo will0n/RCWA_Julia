@@ -1,5 +1,14 @@
 # RCWA eigensolvers and batched propagation
 
+## Period–depth boundary solver
+
+For `5 ≤ Nc ≤ 15`, `rcwa_TE_grid` and `rcwa_TM_grid` automatically use
+[a fused shared-memory kernel](grid_boundary.jl). Each block solves one
+augmented system with warp pivoting and tiled elimination. Scratch arrays
+are reused within the call and status is checked once per grid. Other sizes,
+scalar calls and paired scans retain the cuBLAS path. No new keyword is needed.
+See [RTX 4070 results and reproduction steps](../benchmarks/REPORT_CUDA_GRID.md).
+
 ## TM modes and reciprocal permittivity
 
 ```julia

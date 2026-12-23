@@ -251,6 +251,10 @@ end
 
 function _grid_propagate(periods,depths,n1,n2,wave,angles,N,Nc,values,W,ew,orders,batch_size)
     np,nd,k = length(periods),length(depths),2Nc+1
+    if 5 <= Nc <= 15
+        return _tiled_grid(periods,depths,n1,n2,wave,angles,values,W,ew,
+                           orders,batch_size,Val(k == 11 ? 22 : k <= 19 ? 38 : 62))
+    end
     R = CuMatrix{Float32}(undef,np*nd,length(orders))
     T = similar(R)
     ps,ds,theta = CuArray(periods),CuArray(depths),CuArray(angles)

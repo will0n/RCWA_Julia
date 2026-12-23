@@ -1,0 +1,23 @@
+julia --project=. --threads=16 benchmarks/cuda_grid_compare.jl BASE_ROOT
+Test Summary:             | Pass  Total   Time
+CUDA grid versus baseline |  160    160  48.9s
+
+julia --project=. --threads=16 test/cuda_grid_boundary.jl
+Test Summary:                       | Pass  Total   Time
+CUDA grid boundary solves and tails |  718    718  30.7s
+
+julia --project=. --threads=16 test/grid.jl
+Test Summary:                                 | Pass  Total  Time
+Period/depth grids against Float64 references |  612    612  4.0s
+Test Summary:                                 | Pass  Total   Time
+Period/depth grids against Float64 references |  611    611  19.1s
+Test Summary:                                | Pass  Total  Time
+Grid GPU eigensolvers and incomplete batches |   20     20  3.1s
+
+julia --project=. --threads=16 test/propagation.jl
+Test Summary:                               | Pass  Total   Time
+Pivoted batched solves with one complex RHS |   40     40  10.9s
+Test Summary:                                 | Pass  Total   Time
+Scan propagation versus pointwise and Float64 |   94     94  15.8s
+Test Summary:                    | Pass  Total  Time
+Scan backends and supplied modes |   18     18  3.5s
