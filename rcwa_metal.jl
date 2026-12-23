@@ -3,6 +3,7 @@ using ToeplitzMatrices: SymmetricToeplitz
 using AppleAccelerate
 using Metal
 
+const _TM_MODE_DEFAULT = :strict
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_modes.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/tm_geometry.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "experimental/cpu_scan.jl"))

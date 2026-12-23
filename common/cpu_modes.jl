@@ -52,32 +52,49 @@ function xcorr_centered(x::AbstractVector{T}, y::AbstractVector{T}, o1::Integer,
     return out
 end
 
-function modes_TM(p::T, f::T, nr::T, ng::T,
-    n1::T, n2::T, λ::T, θ::T, O1::Integer, O2::Integer) where {T<:AbstractFloat}
-
-    O1 <= O2 || throw(ArgumentError("expected O1 <= O2"))
-    M = O2-O1+1 #total number of diffraction orders
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(M-1)]
-    ieps0 = 1/nr^2*f + 1/ng^2*(1-f)
-    # The modal norm uses the full difference range, independent of the order origin.
-    iEps = [ieps0; [(inv(nr^2)-inv(ng^2))*sinc(f*i)*f for i in 1:M-1]]
-    P = SymmetricToeplitz(iEps)
-    E = SymmetricToeplitz([[eps0];Eps])
-    chol = cholesky(E)
-    L = chol.L
-    U = chol.U
-    kx = [n1 * sin(θ) - i * (λ/p) for i=O1:O2]
-    KX = Diagonal(kx)
-    Z = L\(KX*L)
-    EB = Z' * Z - U * L #EB is Symmetric
-    qsqr,w0 = eigen(Symmetric(EB));
-    w = L * w0
-    q = sqrt.(complex.(-qsqr))
-    for i = 1:M
-        v = w[:,i]
-        s = sqrt(dot(v,P*v))
-        w[:,i] ./= s
+# Return the lowest length(rows) modes of the FULL operator. Transform the
+# entire eigenvector before selecting physical Fourier rows, as in CUDA.
+function _cpu_tm_modes(p,f,nr,ng,n1,λ,θ,orders,rows,factorization)
+    factorization in (:li,:strict,:direct_p) ||
+        throw(ArgumentError("unknown TM factorization $factorization"))
+    all(x -> isfinite(x) && x > 0, (p,nr,ng,n1,λ)) && 0 <= f <= 1 && isfinite(θ) ||
+        throw(ArgumentError("expected positive indices, wavelength and period, and 0 <= f <= 1"))
+    n,k = length(orders),length(rows)
+    E = _tm_convolution(nr^2,ng^2,f,n)
+    P = factorization == :strict && k < n ? nothing :
+        _tm_convolution(inv(nr^2),inv(ng^2),f,n)
+    K = Diagonal(n1*sin(θ) .- orders .* (λ/p))
+    L = cholesky!(Symmetric(E,:L)).L
+    if factorization == :li
+        # P=R*R', H=R⁻¹(K E⁻¹ K-I)R⁻ᵀ. Use triangular solves throughout.
+        R = cholesky(Symmetric(P)).L
+        Z = L \ Matrix(K)
+        H = (R \ (Z'*Z-I)) / R'
+    elseif factorization == :strict
+        Z = L \ (K*Matrix(L))
+        H = Z'*Z - L'*L
+    else
+        H = L'*(K*P*K-I)*L
     end
-    return q,w
+    F = k == n ? eigen!(Symmetric(H)) : eigen!(Symmetric(H),1:k)
+    W = if factorization == :li
+        (R' \ F.vectors)[rows,:]
+    else
+        # Only materialize the requested rows of L*U, retaining all n columns of L.
+        L[rows,:]*F.vectors
+    end
+    return F.values,W,L,P,K.diag[rows]
+end
+
+"TM propagation constants and physical Fourier modes, normalized to v′Pv=1."
+function modes_TM(p::T, f::T, nr::T, ng::T,
+                  n1::T, n2::T, λ::T, θ::T, O1::Integer, O2::Integer;
+                  factorization=_TM_MODE_DEFAULT) where {T<:AbstractFloat}
+    O1 <= O2 || throw(ArgumentError("expected O1 <= O2"))
+    orders = Int(O1):Int(O2)
+    vals,W,_,P,_ = _cpu_tm_modes(p,f,nr,ng,n1,λ,θ,orders,1:length(orders),factorization)
+    for v in eachcol(W)
+        v ./= sqrt(dot(v,P*v))
+    end
+    return sqrt.(complex.(-vals)),W
 end

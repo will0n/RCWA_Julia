@@ -4,7 +4,7 @@
 
 ## 安装与测试
 
-CUDA 和 MKL 的根环境需要 Julia 1.12、支持 CUDA 的 NVIDIA GPU 和支持 MKL 的 x86-64 环境。在仓库根目录运行
+根环境使用 Julia 1.12 和支持 MKL 的 x86-64 平台，CUDA 路径另需支持 CUDA 的 NVIDIA GPU。在仓库根目录运行
 
 ```powershell
 julia --project=. -e "using Pkg; Pkg.instantiate()"
@@ -15,7 +15,7 @@ julia --project=. test/propagation.jl
 julia --project=. test/tm.jl
 ```
 
-根环境用于 CUDA 与 MKL 主路径。测试需要可用的 CUDA 设备。Apple 芯片请使用下方的 [Apple 独立环境](#apple-独立环境)。其他专项实验的运行方式见 [基准说明](benchmarks/README.md)。
+以上 GPU 测试需要可用的 CUDA 设备。独立 MKL 测试见下文。Apple 芯片请使用下方的 [Apple 独立环境](#apple-独立环境)。其他专项实验的运行方式见 [基准说明](benchmarks/README.md)。
 
 ## 使用
 
@@ -56,9 +56,11 @@ r, t = fast_rcwa_TM(args..., 40, 5)
 q, W = modes_TM(1.0, .37, 1.65, 1.1, 1.0, 1.2, .71, .11, -40, 40)
 ```
 
-MKL 脚本的 TM 衍射效率采用直接乘积算子 E(KPK−I)。快速版先裁剪变换基中的模态，再乘前导 Cholesky 子块。与 CUDA 版比较时，应注意 CUDA 默认使用 Li 逆规则，且快速版的截断顺序不同。全阶对照可选 CUDA 的 `factorization=:direct_p`。
+MKL 的 `rcwa_TM`、`fast_rcwa_TM` 和 `modes_TM` 与 CUDA 的 TM 求解器采用相同的因子分解选项，默认使用 Li 逆规则（`factorization=:li`）。也可选 `:strict` 或 `:direct_p`。快速版先在完整傅里叶基中恢复物理模态，再保留中心行。旧版的 `:direct_p` 算子可用显式参数选择，截断顺序统一使用新版。详见 [MKL 速度和精度对照](benchmarks/REPORT_MKL_TM.md)。
 
-`modes_TE` 返回单位范数向量。`modes_TM` 使用严格算子 E(KE⁻¹K−I)，按 vᵀPv=1 归一化，P 是逆介电常数的傅里叶卷积矩阵。运行 `julia --project=. test/mkl.jl` 验证 CPU 版。
+`modes_TE` 返回单位范数向量。`modes_TM` 按 vᵀPv=1 归一化，P 是逆介电常数的傅里叶卷积矩阵。运行 `julia --project=. test/mkl.jl` 验证 CPU 版，有 NVIDIA GPU 时可另运行 `julia --project=. test/mkl_cuda.jl` 交叉验证。
+
+共享实现与整合前后的 MKL 和 CUDA 对照见[本机整合报告](benchmarks/REPORT_INTEGRATION.md)。
 
 ## Apple 独立环境
 
@@ -78,7 +80,7 @@ julia --project=apple benchmarks/apple_modes.jl
 
 [rcwa_appl.jl](rcwa_appl.jl) 支持 Float32、Float64，参数类型应统一。配对扫描返回两个 Float64 矩阵，每列对应一个点。Float32 输入时特征分解和传播使用单精度。Appl 衍射效率计算在截断之前，利用原矩阵残差联合修正最低的至多 7 个模态。该修正不改变 N 和 Nc，也不能替代截断收敛检查。每次扫描内共享几何矩阵，TM 的 Cholesky 分解及二次式系数只计算一次，各任务独立复用求解缓冲区。用 `workers` 指定任务数，默认为 1。
 
-为兼容 MKL，TM 单点省略关键字时保留旧算法（`:legacy`，直接乘积、先截断再还原场）。**批量 TM 默认采用 `:li`**。要与批量结果对照，单点请显式指定 `factorization=:li`。两种接口都支持 `:li`、`:strict` 和 `:direct_p`，这三种方式均先恢复物理场再截断，与 Metal 一致。
+为兼容历史 Apple 调用，AppleAccelerate 的 TM 单点省略关键字时保留旧算法（`:legacy`，直接乘积、先截断再还原场）。**批量 TM 默认采用 `:li`**。要与批量结果对照，单点请显式指定 `factorization=:li`。两种接口都支持 `:li`、`:strict` 和 `:direct_p`，这三种方式均先恢复物理场再截断，与 Metal 一致。
 
 ```julia
 include("rcwa_appl.jl")

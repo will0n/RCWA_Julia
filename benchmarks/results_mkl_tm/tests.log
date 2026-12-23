@@ -1,0 +1,11 @@
+julia --project=. --threads=16 test/mkl.jl
+Test Summary:            | Pass  Total   Time
+MKL single-layer solvers |  296    296  13.0s
+Test Summary:             | Pass  Total  Time
+MKL modes and correlation |   84     84  5.1s
+Test Summary:        | Pass  Total  Time
+Invalid TM arguments |    4      4  0.0s
+
+julia --project=. --threads=16 test/mkl_cuda.jl
+Test Summary:                      | Pass  Total   Time
+TM MKL versus CUDA physical fields |   48     48  15.7s

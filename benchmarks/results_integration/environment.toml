@@ -1,0 +1,28 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+gpu = "NVIDIA GeForce RTX 4070"
+threads = 16
+accuracy = "Each backend is compared with its same-precision old implementation and independent Float64 reference using its actual input values. TM defaults to Li."
+cuda = "5.11.3"
+blas_threads = 1
+timing = "Randomized interleaved complete calls, wall microseconds, CUDA synchronized. MKL scans loop over scalar Float64 calls. CUDA scans use paired Float32 vectors. Outputs remain in their native memory."
+baseline_commit = "6390e0a"
+warmups = 3
+workers = 16
+julia = "1.12.5"
+samples = 11
+
+[current_sha256]
+"common/cpu_modes.jl" = "8a6e45433343fa46ed846aa55694d921c5529a6cc841ffa9d2108da7713b7cf3"
+"common/tm_geometry.jl" = "21e558cacef81ae6067e58b6d69f2b24d89b9b47cda54d3a24a978f2f92e6cff"
+"common/jacobi_kernel.jl" = "55113a319fa1b64f5120ad131b23818a6f7a9aa45fba78765548aaab9bb7c627"
+"experimental/tm_scan.jl" = "ad8acde84fe74db1c6e8a75ee435559a6659facb2dc7188b091d72d10d12bbfb"
+"experimental/ipt_kernel.jl" = "0450d8e6427059f3f9771b931000ccde2a72c4f1c5197d76a6687a5079ff14c9"
+"experimental/small_eigen.jl" = "fa00f757033ca034c39acf4ad7dc40f865a802cca24cb2f8cfdfabc45fb2b414"
+"rcwa_MKL.jl" = "0195ec0b6278f39a4d3dab6039a4cad34dd1101fa5ac80463595c1a83410aa4c"
+"common/cpu_solver.jl" = "bc356db5560a4775d7c34ab52b79afbe997257d6f18c1f53c80170a8bdc12c7c"
+"rcwa_CUDA.jl" = "93db54dd406a67e3086d785bd0125ca3f72cacb244ba0914c1668738a26e5208"
+"experimental/te_scan.jl" = "22b1eeb9ce25443db8165b9b6c7646a402cb5baec8632897d454af412e256a3c"
+
+[baseline_sha256]
+"rcwa_MKL.jl" = "b12eda3a6230ebaa12faaa33c57998501fd5ee22f592e53431ed59567307e42c"
+"rcwa_CUDA.jl" = "93db54dd406a67e3086d785bd0125ca3f72cacb244ba0914c1668738a26e5208"
