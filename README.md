@@ -4,7 +4,7 @@
 
 ## 安装与测试
 
-主实现需要 Julia 1.12、支持 CUDA 的 NVIDIA GPU 和支持 MKL 的 x86-64 环境。在仓库根目录运行
+根环境使用 Julia 1.12 和支持 MKL 的 x86-64 平台，CUDA 路径另需支持 CUDA 的 NVIDIA GPU。在仓库根目录运行
 
 ```powershell
 julia --project=. -e "using Pkg; Pkg.instantiate()"
@@ -15,7 +15,7 @@ julia --project=. test/propagation.jl
 julia --project=. test/tm.jl
 ```
 
-根环境用于 CUDA 与 MKL 主路径。测试需要可用的 CUDA 设备。其他专项实验的运行方式见 [基准说明](benchmarks/README.md)。
+以上 GPU 测试需要可用的 CUDA 设备。独立 MKL 测试见下文。Apple 芯片请使用下方的 [Apple 独立环境](#apple-独立环境)。其他专项实验的运行方式见 [基准说明](benchmarks/README.md)。
 
 ## 使用
 
@@ -60,9 +60,55 @@ MKL 的 `rcwa_TM`、`fast_rcwa_TM` 和 `modes_TM` 与 CUDA 的 TM 求解器采�
 
 `modes_TE` 返回单位范数向量。`modes_TM` 按 vᵀPv=1 归一化，P 是逆介电常数的傅里叶卷积矩阵。运行 `julia --project=. test/mkl.jl` 验证 CPU 版，有 NVIDIA GPU 时可另运行 `julia --project=. test/mkl_cuda.jl` 交叉验证。
 
+共享实现与整合前后的 MKL 和 CUDA 对照见[本机整合报告](benchmarks/REPORT_INTEGRATION.md)。
+
+## Apple 独立环境
+
+在 macOS 上从仓库根目录运行以下命令。两个脚本分别在独立的 Julia 会话或模块中加载，避免同名方法相互覆盖。Apple 环境使用 AppleAccelerate、Metal 和 ToeplitzMatrices，本轮批量扫描在 Apple M4 Pro、Julia 1.13.5 上验证。
+
+```sh
+julia --project=apple -e 'using Pkg; Pkg.instantiate()'
+julia test/dynamic_loading.jl
+julia --project=apple test/appl.jl
+julia --project=apple --threads=4 test/metal.jl
+julia --project=apple --threads=4 benchmarks/apple_compare.jl
+julia --project=apple --threads=4 benchmarks/apple_precision.jl
+julia --project=apple benchmarks/apple_modes.jl
+```
+
+不同 N、Nc 及扫描点数下的速度和精度见 [Appl Float32 精度报告](benchmarks/REPORT_APPLE_PRECISION.md)、[新旧版对照](benchmarks/apple_precision.csv) 和 [Metal 对照](benchmarks/apple_refined.csv)。[上一轮 Li 基准](benchmarks/REPORT_APPLE_LI.md) 保留了修正前的数据。
+
+[rcwa_appl.jl](rcwa_appl.jl) 支持 Float32、Float64，参数类型应统一。配对扫描返回两个 Float64 矩阵，每列对应一个点。Float32 输入时特征分解和传播使用单精度。Appl 衍射效率计算在截断之前，利用原矩阵残差联合修正最低的至多 7 个模态。该修正不改变 N 和 Nc，也不能替代截断收敛检查。每次扫描内共享几何矩阵，TM 的 Cholesky 分解及二次式系数只计算一次，各任务独立复用求解缓冲区。用 `workers` 指定任务数，默认为 1。
+
+为兼容历史 Apple 调用，AppleAccelerate 的 TM 单点省略关键字时保留旧算法（`:legacy`，直接乘积、先截断再还原场）。**批量 TM 默认采用 `:li`**。要与批量结果对照，单点请显式指定 `factorization=:li`。两种接口都支持 `:li`、`:strict` 和 `:direct_p`，这三种方式均先恢复物理场再截断，与 Metal 一致。
+
+```julia
+include("rcwa_appl.jl")
+params = (1., .37, .21, 1.65, 1.1, 1., 1.2)
+waves = collect(range(.68, .74; length=128))
+angles = fill(.11, length(waves))
+workers = min(4, Threads.nthreads())
+R, T = fast_rcwa_TM(params..., waves, angles, 20, 5; workers)
+r, t = fast_rcwa_TM(params..., waves[1], angles[1], 20, 5; factorization=:li)
+Rte, Tte = fast_rcwa_TE(params..., waves, angles, 20, 5; workers)
+```
+
+[rcwa_metal.jl](rcwa_metal.jl) 接受与 CUDA 版相同的 Float32 单点和配对扫描参数，返回 Metal 设备向量或矩阵。默认用 AppleAccelerate 求特征对，用 Metal 批量组装和求解边界系统。可选的 Jacobi 和 TE IPT 也在 GPU 运行，范围与上文 CUDA 版一致。TM 的几何预计算和二次式组装在 CPU 使用 Float64，默认采用 Li 逆规则，恢复物理场后截断。对照 Appl 批量版时保持相同的 `factorization`。旧 Metal 脚本的 TM 离散可用 `:strict` 对照。
+
+```julia
+include("rcwa_metal.jl")
+params = (1f0, .37f0, .21f0, 1.65f0, 1.1f0, 1f0, 1.2f0)
+waves = collect(range(.68f0, .74f0; length=128))
+angles = fill(.11f0, length(waves))
+r, t = fast_rcwa_TM(params..., .71f0, .11f0, 40, 5)
+R, T = fast_rcwa_TE(params..., waves, angles, 40, 5; eigensolver=:ipt)
+Rtm, Ttm = fast_rcwa_TM(params..., waves, angles, 40, 5; eigensolver=:jacobi)
+r_host = Array(R)   # 11 个级次 × 128 个扫描点
+```
+
 ## 历史脚本与报告
 
-原 `master` 分支的 Float64 CUDA 脚本原样保存在 [legacy/rcwa_CUDA.jl](legacy/rcwa_CUDA.jl)。旧版 CUDA 调用若依赖 Float64 签名或 `modes_TE`，请使用该版本。根目录的 `rcwa_appl.jl` 和 `rcwa_metal.jl` 也保留为历史脚本。请在独立 Julia 会话中运行，避免同名函数相互覆盖。Apple 平台脚本需另行配置 AppleAccelerate 或 Metal。
+原 `master` 分支的 Float64 CUDA 脚本原样保存在 [legacy/rcwa_CUDA.jl](legacy/rcwa_CUDA.jl)。旧版 CUDA 调用若依赖 Float64 签名或 `modes_TE`，请使用该版本。
 
 性能与精度数据见 [TM 报告](benchmarks/REPORT_TM.md)、[TE 扫描报告](benchmarks/REPORT_SCAN_EIGEN.md)、[IPT 报告](benchmarks/REPORT_IPT.md)和[传播报告](benchmarks/REPORT_PROPAGATION.md)。历史测量对应报告记录的版本与默认设置。
 

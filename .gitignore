@@ -1,2 +1,6 @@
 # Local script environment. Preserve pinned benchmark manifests.
 /Manifest.toml
+/apple/Manifest.toml
+
+# macOS Finder metadata
+.DS_Store

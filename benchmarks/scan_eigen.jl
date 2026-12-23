@@ -118,7 +118,7 @@ function scan_main()
     cases = quick ? [(:wavelength,8)] : confirm ? [(:wavelength,32),(:wavelength,128),(:angle,128)] :
         [(:wavelength,1),(:wavelength,8),(:wavelength,32),(:wavelength,128),(:angle,128)]
     open(joinpath(out,"environment.toml"),"w") do io
-        sources = ["experimental/small_eigen.jl","experimental/batched_jacobi.jl",
+        sources = ["experimental/small_eigen.jl","common/jacobi_kernel.jl","experimental/batched_jacobi.jl",
             "experimental/davidson.jl","experimental/davidson_scan.jl","experimental/cpu_scan.jl",
             "experimental/te_scan.jl","rcwa_CUDA.jl","benchmarks/scan_eigen.jl"]
         TOML.print(io,Dict("julia"=>string(VERSION),"cuda"=>string(pkgversion(CUDA)),

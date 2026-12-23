@@ -1,0 +1,10 @@
+[deps]
+AppleAccelerate = "13e28ba4-7ad8-5781-acae-3021b1ed3924"
+Metal = "dde4c033-4e86-420c-a63e-0dd931031962"
+ToeplitzMatrices = "c751599d-da0a-543b-9d20-d0a503d91d24"
+
+[compat]
+AppleAccelerate = "0.4, 0.5"
+Metal = "1.4"
+ToeplitzMatrices = "0.8.4"
+julia = "1.11"

@@ -14,7 +14,7 @@ function propagation_bench()
     out = quick ? mktempdir(;cleanup=false) : joinpath(@__DIR__,"results_propagation")
     mkpath(out)
     files = ["rcwa_CUDA.jl","te_propagation_kernels.jl","experimental/te_scan.jl","experimental/cpu_scan.jl",
-             "experimental/small_eigen.jl","experimental/batched_jacobi.jl",
+             "experimental/small_eigen.jl","common/jacobi_kernel.jl","experimental/batched_jacobi.jl",
              "experimental/ipt.jl","experimental/ipt_kernel.jl",
              "benchmarks/pointwise_te.jl","benchmarks/propagation.jl","test/reference_rcwa.jl"]
     open(joinpath(out,"environment.toml"),"w") do io

@@ -22,7 +22,7 @@ function ipt_bench()
             "accuracy"=>"Float64 reference of identical Float32 input matrix for eigenpairs; independent Float64 physical reference at the same Nc for DR/DT.",
             "source_sha256"=>Dict(f=>bytes2hex(sha256(read(joinpath(@__DIR__,"..",f)))) for f in
                 ["rcwa_CUDA.jl","benchmarks/ipt.jl","benchmarks/scan_eigen.jl",
-                 "experimental/small_eigen.jl","experimental/ipt.jl",
+                 "experimental/small_eigen.jl","common/jacobi_kernel.jl","experimental/ipt.jl",
                  "experimental/ipt_kernel.jl","experimental/te_scan.jl",
                  "experimental/batched_jacobi.jl","test/reference_rcwa.jl"])))
     end

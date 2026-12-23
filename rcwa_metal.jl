@@ -1,220 +1,192 @@
 using LinearAlgebra
-using ToeplitzMatrices:Toeplitz
+using ToeplitzMatrices: SymmetricToeplitz
+using AppleAccelerate
 using Metal
 
-function sqrt_m(x::Float32) #modified sqrt for k_{1,zi} and k_{2,zi}
-    y::ComplexF32 = 0
-    if x>=0
-        y = sqrt(x)
+const _TM_MODE_DEFAULT = :strict
+Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_modes.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "common/tm_geometry.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "experimental/cpu_scan.jl"))
+
+@inline sqrt_m(x::Float32) = x >= 0 ? ComplexF32(sqrt(x),0) : ComplexF32(-0f0,-sqrt(-x))
+
+function _check_scan(waves,angles,N,Nc,workers=1)
+    length(waves) == length(angles) > 0 ||
+        throw(DimensionMismatch("scan vectors must have equal positive length"))
+    0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
+    workers isa Integer && 1 <= workers <= Threads.nthreads() ||
+        throw(ArgumentError("workers must be between 1 and Threads.nthreads()"))
+end
+
+Base.include(@__MODULE__, joinpath(@__DIR__, "apple/propagation.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "apple/eigen.jl"))
+
+function _metal_te_matrix!(A,coeff,params)
+    z = Int(thread_position_in_grid_1d())
+    if z <= length(A)
+        n = size(A,1)
+        i,j,b = (z-1)%n+1,((z-1)÷n)%n+1,(z-1)÷(n*n)+1
+        @inbounds begin
+            a = -coeff[abs(i-j)+1]
+            if i == j
+                kx = muladd(Float32(n÷2+1-i),params[2,b],params[1,b])
+                a += kx*kx
+            end
+            A[z] = a
+        end
+    end
+    return
+end
+
+function te_scan_matrices(p,f,nr,ng,n1,waves,angles,N::Integer)
+    _check_scan(waves,angles,N,0)
+    Base.require_one_based_indexing(waves,angles)
+    n = 2Int(N)+1
+    coeff = [nr^2*f+ng^2*(1-f); [(nr^2-ng^2)*sinc(f*i)*f for i in 1:n-1]]
+    params = Matrix{Float32}(undef,2,length(waves))
+    for b in 1:length(waves)
+        params[1,b] = n1*sin(angles[b])
+        params[2,b] = waves[b]/p
+    end
+    A = MtlArray{Float32}(undef,n,n,length(waves))
+    @metal threads=128 groups=cld(length(A),128) _metal_te_matrix!(
+        A,_device(coeff),_device(params))
+    return A
+end
+
+function te_scan_modes(A::MtlArray{Float32,3},Nc::Integer;backend=:cpu,workers=1)
+    n,m,batch = size(A)
+    n == m && isodd(n) && batch > 0 || throw(DimensionMismatch("expected odd square matrices"))
+    0 <= Nc <= n÷2 || throw(ArgumentError("invalid truncation"))
+    k,center = 2Int(Nc)+1,n÷2+1
+    rows = (center-Nc):(center+Nc)
+    if backend === :cpu
+        return map(_device,CPUScan.cpu_scan(Array(A),k,rows;workers))
+    elseif backend === :jacobi || backend === :ipt
+        return _metal_eigen(A,k,rows;ipt=backend === :ipt)
+    end
+    throw(ArgumentError("unknown TE eigensolver $backend"))
+end
+
+"Paired TE scan. Supply (q², W) as modes to reuse the eigensolve across depths."
+function fast_rcwa_TE_scan(p,f,d,nr,ng,n1,n2,waves,angles,N::Integer,Nc::Integer;
+                           backend=:cpu,workers=1,modes=nothing)
+    _check_scan(waves,angles,N,Nc,workers)
+    if isnothing(modes)
+        A = te_scan_matrices(p,f,nr,ng,n1,waves,angles,N)
+        modes = te_scan_modes(A,Nc;backend,workers)
+    end
+    return propagate_te_scan(p,f,d,nr,ng,n1,n2,waves,angles,N,Nc,modes...)
+end
+
+function fast_rcwa_TE(p::Float32,f::Float32,d::Float32,nr::Float32,ng::Float32,
+                      n1::Float32,n2::Float32,waves::AbstractVector{Float32},
+                      angles::AbstractVector{Float32},N::Integer,Nc::Integer;
+                      eigensolver=:cpu,kwargs...)
+    fast_rcwa_TE_scan(p,f,d,nr,ng,n1,n2,waves,angles,N,Nc;backend=eigensolver,kwargs...)
+end
+
+function fast_rcwa_TE(p::Float32,f::Float32,d::Float32,nr::Float32,ng::Float32,
+                      n1::Float32,n2::Float32,wave::Float32,angle::Float32,
+                      N::Integer,Nc::Integer;eigensolver=:cpu,modes=nothing,workers=1)
+    waves,angles = [wave],[angle]
+    _check_scan(waves,angles,N,Nc,workers)
+    k = 2Int(Nc)+1
+    if isnothing(modes) && !(eigensolver isa Symbol)
+        A = te_scan_matrices(p,f,nr,ng,n1,waves,angles,N)
+        modes = eigensolver(reshape(A,2N+1,2N+1),k,(N+1-Nc):(N+1+Nc))
+    end
+    if !isnothing(modes)
+        length(modes[1]) == k && size(modes[2]) == (k,k) ||
+            throw(DimensionMismatch("invalid single-point TE modes"))
+        modes = reshape(modes[1],k,1),reshape(modes[2],k,k,1)
+    end
+    r,t = fast_rcwa_TE_scan(p,f,d,nr,ng,n1,n2,waves,angles,N,Nc;
+                            backend=eigensolver,modes,workers)
+    return vec(r),vec(t)
+end
+
+# Apply P or solve L*L'*EW=W for all columns, without a GPU matrix inverse.
+function _metal_tm_field!(EW,field,W,::Val{LI}) where LI
+    z = Int(thread_position_in_grid_1d())
+    k = size(W,1)
+    if LI
+        if z <= length(W)
+            i,j = (z-1)%k+1,(z-1)÷k+1
+            v = 0f0
+            @inbounds for l in 1:k
+                v = muladd(field[i,l],W[l,j],v)
+            end
+            @inbounds EW[z] = v
+        end
+    elseif z <= length(W)÷k
+        @inbounds for i in 1:k
+            v = W[i,z]
+            for l in 1:i-1
+                v -= field[i,l]*EW[l,z]
+            end
+            EW[i,z] = v/field[i,i]
+        end
+        @inbounds for i in k:-1:1
+            v = EW[i,z]
+            for l in i+1:k
+                v -= field[l,i]*EW[l,z]
+            end
+            EW[i,z] = v/field[i,i]
+        end
+    end
+    return
+end
+
+"Return (q², W, EW) on Metal, with physical Fourier rows selected after rotation."
+function tm_scan_modes(p,f,nr,ng,n1,waves,angles,N::Integer,Nc::Integer;
+                       backend=:cpu,factorization=:li,workers=1)
+    (;geom,params,rows,n,k,batch) = _tm_setup(p,f,nr,ng,n1,waves,angles,N,Nc,
+                                             backend,factorization,workers)
+    vals,W = if backend === :cpu
+        map(_device,_tm_cpu_modes(geom,params,rows,Int(workers)))
     else
-        y = -sqrt(ComplexF32(x))
+        # Metal has no Float64 arithmetic. Round only after the cancellation
+        # in the quadratic expansion, then diagonalize the batch on device.
+        H = Array{Float32}(undef,n,n,batch)
+        @inbounds for b in 1:batch
+            a,h = params[1,b],params[2,b]
+            for j in 1:n, i in 1:j
+                H[i,j,b] = H[j,i,b] = Float32(_tm_entry(geom.coeff,i,j,a*a,a*h,h*h))
+            end
+        end
+        _metal_eigen(_device(H),k,rows;transform=_device(geom.S))
     end
-    return y
+    EW = similar(W)
+    li = factorization === :li
+    count = li ? length(W) : k*batch
+    @metal threads=128 groups=cld(count,128) _metal_tm_field!(
+        reshape(EW,k,:),_device(geom.field),reshape(W,k,:),Val(li))
+    return vals,W,EW
 end
 
-"""
-    rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Float32)
-
-    p for period, f for fill factor, d for depth
-    nr,ng,n1,n2 for refractive indices of ridge, groove, incident and output sides
-    λ for incident wavelength, θ for incident angle, N for max diffraction order
-    unit of p, d, λ should be same
-"""
-function rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int32)
-
-    M = 2*N+1 #total number of diffraction orders
-    ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2*pi/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = mtl(Toeplitz([[eps0];Eps],[[eps0];Eps]))
-    kx = Metal.map(x -> [n1 * sin(θ) - x * (λ/p), -N:N])
-    #kx = mtl([n1 * sin(θ) - i * (λ/p) for i=-N:N])
-    kx_2 = kx.^2
-    #KX = Diagonal(kx)
-    KX_2 = Diagonal(kx.^2)
-    A = KX_2 - E
-    qsqr,w = eigen(Symmetric(Array(A)));
-    q = sqrt.(ComplexF32.(qsqr))
-
-    Q = mtl(Diagonal(q))
-    W = mtl(w)
-    V = W*Q
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    display(typeof(q))
-    X = Diagonal(exp.(-k0*d.*mtl(q)))
-    y1 = map(sqrt_m, n1^2 .- kx_2)
-    Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)
-    Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    AA = [[M1 M2]; [M3 M4]]
-    nc = n1*cos(θ)
-    #CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
-    vt = 1.0im*(nc + @views y1[ind0])
-    VDa = complex.(zeros(2*M))
-    VDa[ind0] = vt
-    VD = mtl(VDa)
-    VC = AA \ VD #solve A*VC = VD
-    Vinca = complex.(zeros(M))
-    Vinca[ind0] = complex(1.0)
-    Vinc = mtl(Vinca)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    #nc = n1*cos(θ)
-    DR::MtlArray{Float32} = abs2.(VR) .* real(y1./nc)
-    DT::MtlArray{Float32} = abs2.(VT) .* real(y2./nc)
-    #DR::Array{Float32} = Array(abs2.(VR) .* real(y1./nc))
-    #DT::Array{Float32} = Array(abs2.(VT) .* real(y2./nc))
-    return DR,DT
+function fast_rcwa_TM_scan(p,f,d,nr,ng,n1,n2,waves,angles,N::Integer,Nc::Integer;
+                           backend=:cpu,factorization=:li,workers=1)
+    isfinite(n2) && n2 > 0 || throw(ArgumentError("expected positive output index"))
+    modes = tm_scan_modes(p,f,nr,ng,n1,waves,angles,N,Nc;backend,factorization,workers)
+    _propagate_scan(p,d,n1,n2,waves,angles,N,Nc,modes...)
 end
 
-function rcwa_TM(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int64)
-
-    
-    M = 2*N+1 #total number of diffraction orders
-    ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2*pi/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = CuArray(Toeplitz([[eps0];Eps],[[eps0];Eps]))
-    kx = CuArray([n1 * sin(θ) - i * (λ/p) for i=-N:N])
-    kx_2 = kx.^2
-    KX = Diagonal(kx)
-    EB = E*KX*(E\KX) - E
-    qsqr,w = eigen(Array(EB));
-    q = sqrt.(complex.(qsqr))
-    Q = CuArray(Diagonal(q))
-    W = CuArray(w)
-    V = (E\W)*Q
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*CuArray(q)))
-    y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
-    Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
-    Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    A = [[M1 M2]; [M3 M4]]
-    #nc = cos(θ)/n1
-    #CUDA.@allowscalar vt = 1.0im*(nc + y1[ind0])
-    vt = 1.0im*(cos(θ)/n1 + @views y1[ind0])
-    VDa = complex.(zeros(2*M))
-    VDa[ind0] = vt
-    VD = CuArray(VDa)
-    VC = A \ VD #solve A*VC = VD
-    Vinca = complex.(zeros(M))
-    Vinca[ind0] = complex(1.0)
-    Vinc = CuArray(Vinca)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    nci = n1/cos(θ)
-    DR::CuArray{Float32} = abs2.(VR) .* real(y1.*nci)
-    DT::CuArray{Float32} = abs2.(VT) .* real(y2.*nci)
-    return DR,DT
+function fast_rcwa_TM(p::Float32,f::Float32,d::Float32,nr::Float32,ng::Float32,
+                      n1::Float32,n2::Float32,waves::AbstractVector{Float32},
+                      angles::AbstractVector{Float32},N::Integer,Nc::Integer;
+                      eigensolver=:cpu,kwargs...)
+    fast_rcwa_TM_scan(p,f,d,nr,ng,n1,n2,waves,angles,N,Nc;backend=eigensolver,kwargs...)
 end
 
-function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Int64, Nc::Int64)
-
-    #M = 2*N+1 #total number of diffraction orders
-    ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2*pi/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = CuArray(Toeplitz([[eps0];Eps],[[eps0];Eps]))
-    kx = CuArray([n1 * sin(θ) - i * (λ/p) for i=-N:N])
-    kx_2a = kx.^2
-    KX_2 = Diagonal(kx_2a)
-    A = KX_2 - E
-    #qsqr,w = eigen(Symmetric(Array(A)));
-    M = 2*Nc+1 #total number of diffraction orders
-    qsqr,w = eigen(Symmetric(Array(A)), 1:M);
-    #display(Array(-qsqr)[1:3])
-    q = sqrt.(complex.(qsqr))
-    #display(q)
-    
-    #q = q[1:M]
-    w = w[ind0-Nc:ind0+Nc,:]
-    kx_2 = @views kx_2a[(ind0-Nc):(ind0+Nc)]
-    ind0 = Nc+1 #new index of the 0th order
-
-    Q = CuArray(Diagonal(q))
-    W = CuArray(w)
-    V = W*Q
-    #X = CuArray(Diagonal(exp.(-k0*d.*q)))
-    X = Diagonal(exp.(-k0*d.*CuArray(q)))
-    y1 = map(sqrt_m, n1^2 .- kx_2)
-    Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)
-    Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    AA = [[M1 M2]; [M3 M4]]
-    nc = n1*cos(θ)
-    vt = 1.0im*(nc + y1[ind0])
-    #CUDA.@allowscalar vt = 1.0im*(nc + view(y1,ind0))
-    VDa = complex.(zeros(2*M))
-    VDa[ind0] = vt
-    VD = CuArray(VDa)
-    VC = AA \ VD #solve A*VC = VD
-    Vinca = zeros(M)
-    Vinca[ind0] = complex(1.0)
-    Vinc = CuArray(Vinca)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    #nc = n1*cos(θ)
-    DR::CuArray{Float32} = abs2.(VR) .* real(y1./nc)
-    DT::CuArray{Float32} = abs2.(VT) .* real(y2./nc)
-    return DR,DT
+function fast_rcwa_TM(p::Float32,f::Float32,d::Float32,nr::Float32,ng::Float32,
+                      n1::Float32,n2::Float32,wave::Float32,angle::Float32,
+                      N::Integer,Nc::Integer;kwargs...)
+    r,t = fast_rcwa_TM(p,f,d,nr,ng,n1,n2,[wave],[angle],N,Nc;kwargs...)
+    return vec(r),vec(t)
 end
 
-function modes_TE(p::Float32, f::Float32, nr::Float32, ng::Float32, 
-    n1::Float32, n2::Float32, λ::Float32, θ::Float32, O1::Int64, O2::Int64)
-
-    M = O2-O1+1 #total number of diffraction orders
-    #ind0 = N+1 #index of the 0th order
-    #EYE = CuArray(Matrix(I, M, M))
-    k0 = 2*pi/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(M-1)]
-    E = Toeplitz([[eps0];Eps],[[eps0];Eps])
-    kx = [n1 * sin(θ) - i * (λ/p) for i=O1:O2]
-    kx_2 = kx.^2
-    #KX = Diagonal(kx)
-    KX_2 = Diagonal(kx.^2)
-    A = KX_2 - E
-    qsqr,w = eigen(Symmetric(A));
-    #display(Array(-qsqr)[1:3])
-    q = sqrt.(complex.(-qsqr))
-    for i = 1:M
-        s = abs(@views(q[i]))*norm(@views(w[:,i]))
-        w[:,i] ./= s
-    end
-    return q,w
-end
+rcwa_TE(p,f,d,nr,ng,n1,n2,wave,angle,N::Integer;kwargs...) =
+    fast_rcwa_TE(p,f,d,nr,ng,n1,n2,wave,angle,N,N;kwargs...)
+rcwa_TM(p,f,d,nr,ng,n1,n2,wave,angle,N::Integer;kwargs...) =
+    fast_rcwa_TM(p,f,d,nr,ng,n1,n2,wave,angle,N,N;kwargs...)
