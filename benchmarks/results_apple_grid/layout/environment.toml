@@ -1,0 +1,52 @@
+single_repeats = 5
+warmup = 3
+metal = "1.13.0"
+baseline = "995dd4f"
+threads = 14
+blas_threads = 1
+samples = 21
+julia = "1.13.5"
+blas = "LBTConfig([ILP64] libopenblas64_.0.3.30.dylib, [LP64] Accelerate, [ILP64] Accelerate)"
+
+[baseline_files]
+"common/cpu_solver.jl" = "8c84c5030d869bc11b4dd61c8b80b3e72185961debb23384f0f25acc8d620c7f"
+"common/cpu_grid.jl" = "c35ccd68ff6dffc55a9b204bbada77422185eea6487fd0fde0dd397abe830165"
+"common/full_order.jl" = "70e74e1a32c9815528495f28a7beb7b78053dcc4b0cfe77f79f5e7f72b17c2e1"
+"common/tm_geometry.jl" = "720a6297634f466cc9e6ea7fb98633ab70b89b67428cd476f23503e7a2b61afe"
+"apple/cpu_scan.jl" = "717f72fb9dcec12d2c073fd2979d11675ee56a96565416af28196fa2c682ff0d"
+"apple/propagation.jl" = "5e87a7a5a3667204917ea422fbe152a7a2e47bd925f0830321f41caa73bf59d5"
+"apple/refine.jl" = "d2eb1fc5527da0634ba001b92fbde94533616263924ff8ec94b1a71d8168d734"
+"rcwa_metal.jl" = "58b25a361a7322d1e684f60c97d8351b7f58d493fb4692847fdd7019a3c348fa"
+"common/jacobi_kernel.jl" = "2b56db65e598be8d95d3b1a5dbcb24402a8cf8d35e115a83b1b69ba4635e12d3"
+"apple/legacy_tm.jl" = "eb02c6ccf63c3e9586452f7aba30a63f82dbeffde2af9d559da57bfde1746d2e"
+"common/cpu_modes.jl" = "8a6e45433343fa46ed846aa55694d921c5529a6cc841ffa9d2108da7713b7cf3"
+"apple/eigen.jl" = "36a2332baefe6417a6c6a5b6e67a2b5e9599f8e7fd3245171a2cccf31f815500"
+"common/device_grid.jl" = "750dc36ad6fd5e545a60982ea74a9f34e5db7d3aeb35aa046b2ec3a893e9a123"
+"rcwa_appl.jl" = "e4dd884deba897abdd26932d399a17ce7444834a251ca7de282e1ae8d1e8fcf8"
+"common/grid.jl" = "644db7ad23bba33e8a56a0aae1ca03b366cdbbd88edb82677ce7036da41d2e74"
+
+[current_files]
+"common/grid.jl" = "644db7ad23bba33e8a56a0aae1ca03b366cdbbd88edb82677ce7036da41d2e74"
+"cpu/te_solver.jl" = "8c84c5030d869bc11b4dd61c8b80b3e72185961debb23384f0f25acc8d620c7f"
+"common/ipt_kernel.jl" = "b2d5dfecf7e2085f5b9ae32298bdaee898e1ab077738e9ef0b75ce7ebd7a2c47"
+"common/compat.jl" = "63509baf54e0afc1b7f71ed3aee890fa0442cae270f3708c73eb5c397f1f768f"
+"common/full_order.jl" = "70e74e1a32c9815528495f28a7beb7b78053dcc4b0cfe77f79f5e7f72b17c2e1"
+"common/tm_geometry.jl" = "720a6297634f466cc9e6ea7fb98633ab70b89b67428cd476f23503e7a2b61afe"
+"apple/metal_tm.jl" = "55e0c8582543711a9b8cee6de3cf1550efc6f2a81f24a958c873d73cfb817dee"
+"apple/accelerate.jl" = "ce3a9b80db611ca7a8f4be7f92c3af34a2ba79a1e241b5b5a267fa3fcb52893e"
+"cpu/grid.jl" = "7c3c72e8cd0a5a44e57d65a03e41d0e038df396ff8f186e2e8e5440b463aded5"
+"apple/metal_te.jl" = "f3d2190d440220aadc0d02d02020e3796624a9b9f28c167a241f5260fdbec668"
+"cpu/tm_solver.jl" = "cb1c53d9337a8bc2f9edbf19b1391abe72304bd65138204585279f88078cd133"
+"apple/cpu_scan.jl" = "717f72fb9dcec12d2c073fd2979d11675ee56a96565416af28196fa2c682ff0d"
+"apple/propagation.jl" = "5e87a7a5a3667204917ea422fbe152a7a2e47bd925f0830321f41caa73bf59d5"
+"apple/metal.jl" = "5698547b1a423100de2243cbe75d75a5d35ce53d87288c1264c1d3ecca949c36"
+"cpu/modes.jl" = "8a6e45433343fa46ed846aa55694d921c5529a6cc841ffa9d2108da7713b7cf3"
+"apple/refine.jl" = "d2eb1fc5527da0634ba001b92fbde94533616263924ff8ec94b1a71d8168d734"
+"rcwa_metal.jl" = "fd77502c6ea9fd843319661e1cbde08e3eb5c42ac586452ed2135d8e9acf4b94"
+"common/cpu_scan.jl" = "095d67fa82c4a7a2b2eab72165b937b11e914980b3319162fa55bcba3f91ab3f"
+"common/jacobi_kernel.jl" = "2b56db65e598be8d95d3b1a5dbcb24402a8cf8d35e115a83b1b69ba4635e12d3"
+"apple/legacy_tm.jl" = "eb02c6ccf63c3e9586452f7aba30a63f82dbeffde2af9d559da57bfde1746d2e"
+"apple/eigen.jl" = "ce2f418287ab042dd7efb0b8c0d63be98c4a595fbef507786767797acb6f5670"
+"common/device_grid.jl" = "750dc36ad6fd5e545a60982ea74a9f34e5db7d3aeb35aa046b2ec3a893e9a123"
+"rcwa_appl.jl" = "4d1bc2a357366e2a22cefd7d3caf4c3cfb9877c8a0a92eb8ed54dc12c74de5e7"
+"cpu/mkl.jl" = "3d4eaed1e626661fe159c3a138e02cf228845ec1cdf13a061c2b41d2be81a2af"

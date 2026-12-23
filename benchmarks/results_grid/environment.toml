@@ -1,0 +1,29 @@
+orders = [-2, -1, 0, 1, 2]
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+gpu = "NVIDIA GeForce RTX 4070"
+periods = "604:4:1000"
+incidence = "littrow"
+depths = "304:4:700"
+parameters = "f=.3 nr=1.457 ng=n1=1 n2=1.457 wavelength=632.8"
+threads = 16
+N = 15
+accuracy = "Maximum absolute DR/DT differences over selected orders per period/depth. full vs MKL scalar; sample and full_cuda vs CUDA scalar."
+cuda = "5.11.3"
+blas_threads = 1
+timing = "Interleaved wall microseconds including assembly, modes and propagation. CUDA synchronized. MKL scalar loops parallelize periods. CUDA scalar uses a 10x10 uniform subset and three timed full sweeps after warmup. Baseline aab516c."
+warmups = 2
+workers = 16
+julia = "1.12.5"
+sample_indices = [1, 12, 23, 34, 45, 56, 67, 78, 89, 100]
+samples = 5
+
+[sha256]
+"te_propagation_kernels.jl" = "846a4e41792b756d79c0bf50fd4dcb8a56a206a13d090c1d1c0909137ca01e52"
+"common/tm_geometry.jl" = "3f7561c4606aed0d044d036e16271207b86b28587d8029618f2a8f1d31e00e6f"
+"common/device_grid.jl" = "750dc36ad6fd5e545a60982ea74a9f34e5db7d3aeb35aa046b2ec3a893e9a123"
+"benchmarks/grid.jl" = "16db450377aab1c298111a34cd67ad9f598f199d00c50d649aafd22fdaabd09c"
+"rcwa_MKL.jl" = "5538214192b793f86e7a24891081ec1c5ed551bd87c2ed02b24360c034111af8"
+"rcwa_CUDA.jl" = "1fe1ee7f55ec23f3a4da77257af72df9619bfdc66fdeb89f0dcae594c352ed50"
+"common/grid.jl" = "644db7ad23bba33e8a56a0aae1ca03b366cdbbd88edb82677ce7036da41d2e74"
+"common/cpu_grid.jl" = "d59039be47ed32ce3c800616a6589f1a5c8214a3a7d6f0e1a9813528100b679d"
+"experimental/te_scan.jl" = "ac34011d7864574811abf815d607b2c2eef42deeafd088cdfa5d4d1c58b6ab2d"

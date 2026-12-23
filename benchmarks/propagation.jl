@@ -13,9 +13,9 @@ function propagation_bench()
     warmups, samples = quick ? (1,3) : (3,9)
     out = quick ? mktempdir(;cleanup=false) : joinpath(@__DIR__,"results_propagation")
     mkpath(out)
-    files = ["rcwa_CUDA.jl","te_propagation_kernels.jl","experimental/te_scan.jl","experimental/cpu_scan.jl",
-             "experimental/small_eigen.jl","common/jacobi_kernel.jl","experimental/batched_jacobi.jl",
-             "experimental/ipt.jl","experimental/ipt_kernel.jl",
+    files = ["rcwa_CUDA.jl","cuda/propagation.jl","cuda/te_solver.jl","common/cpu_scan.jl",
+             "cuda/eigen.jl","common/jacobi_kernel.jl","cuda/batched_jacobi.jl",
+             "cuda/ipt.jl","common/ipt_kernel.jl",
              "benchmarks/pointwise_te.jl","benchmarks/propagation.jl","test/reference_rcwa.jl"]
     open(joinpath(out,"environment.toml"),"w") do io
         TOML.print(io,Dict("julia"=>string(VERSION),"cuda"=>string(pkgversion(CUDA)),

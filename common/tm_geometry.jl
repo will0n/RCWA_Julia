@@ -59,7 +59,7 @@ function _tm_cpu_chunk!(vals,W,coeff,Srows,params,points)
             H[i,j] = _tm_entry(coeff,i,j,a*a,a*step,step*step)
         end
         # Only the upper triangle of the scratch buffer is populated.
-        F = eigen!(Symmetric(H,:U),1:k)
+        F = k == n ? eigen!(Symmetric(H,:U)) : eigen!(Symmetric(H,:U),1:k)
         mul!(cropped,Srows,F.vectors)
         copyto!(view(vals,:,b),F.values)
         copyto!(view(W,:,:,b),cropped)
@@ -93,7 +93,12 @@ function _tm_setup(p,f,nr,ng,n1,waves,angles,N,Nc,backend,factorization,workers)
     backend == :jacobi && N > 40 && throw(ArgumentError("GPU Jacobi requires N <= 40"))
     workers isa Integer && 1 <= workers <= Threads.nthreads() ||
         throw(ArgumentError("workers must be between 1 and Threads.nthreads()"))
-    all(x -> isfinite(x) && x > 0, (p,nr,ng,n1)) && 0 <= f <= 1 ||
+    if p isa AbstractVector
+        length(p)==batch || throw(DimensionMismatch("expected one period per point"))
+        Base.require_one_based_indexing(p)
+    end
+    all(x -> isfinite(x) && x > 0, (nr,ng,n1)) && 0 <= f <= 1 &&
+        all(x -> isfinite(x) && x > 0, p isa AbstractVector ? p : (p,)) ||
         throw(ArgumentError("TM requires positive period and real indices, with 0 <= f <= 1"))
     all(x -> isfinite(x) && x > 0,waves) && all(isfinite,angles) ||
         throw(ArgumentError("invalid TM wavelength or angle"))
@@ -104,7 +109,7 @@ function _tm_setup(p,f,nr,ng,n1,waves,angles,N,Nc,backend,factorization,workers)
     params = Matrix{Float64}(undef,2,batch)
     for b in 1:batch
         params[1,b] = n1*sin(Float64(angles[b]))
-        params[2,b] = Float64(waves[b])/p
+        params[2,b] = Float64(waves[b])/(p isa AbstractVector ? p[b] : p)
     end
     return (;geom,params,rows,n,k,batch)
 end

@@ -118,9 +118,9 @@ function scan_main()
     cases = quick ? [(:wavelength,8)] : confirm ? [(:wavelength,32),(:wavelength,128),(:angle,128)] :
         [(:wavelength,1),(:wavelength,8),(:wavelength,32),(:wavelength,128),(:angle,128)]
     open(joinpath(out,"environment.toml"),"w") do io
-        sources = ["experimental/small_eigen.jl","common/jacobi_kernel.jl","experimental/batched_jacobi.jl",
-            "experimental/davidson.jl","experimental/davidson_scan.jl","experimental/cpu_scan.jl",
-            "experimental/te_scan.jl","rcwa_CUDA.jl","benchmarks/scan_eigen.jl"]
+        sources = ["cuda/eigen.jl","common/jacobi_kernel.jl","cuda/batched_jacobi.jl",
+            "experimental/davidson.jl","experimental/davidson_scan.jl","common/cpu_scan.jl",
+            "cuda/te_solver.jl","rcwa_CUDA.jl","benchmarks/scan_eigen.jl"]
         TOML.print(io,Dict("julia"=>string(VERSION),"cuda"=>string(pkgversion(CUDA)),
             "gpu"=>CUDA.name(CUDA.device()),"blas"=>string(BLAS.get_config()),
             "julia_threads"=>Threads.nthreads(),"samples"=>samples,"warmups"=>5,"N"=>40,

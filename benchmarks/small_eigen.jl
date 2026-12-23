@@ -3,7 +3,7 @@ if !isdefined(@__MODULE__,:fast_rcwa_TE)
     include(joinpath(@__DIR__,"..","rcwa_CUDA.jl"))
 end
 if !isdefined(@__MODULE__, :SmallTEEigen)
-    include(joinpath(@__DIR__,"..","experimental","small_eigen.jl"))
+    include(joinpath(@__DIR__,"..","cuda","eigen.jl"))
 end
 using .SmallTEEigen
 CUDA.allowscalar(false)

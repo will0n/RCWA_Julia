@@ -1,0 +1,325 @@
+Pkg.instantiate() exit 0
+
+[namespaces] exit 0
+Test Summary:                              | Pass  Total   Time
+Backend namespaces and legacy entry points |   38     38  11.0s
+
+[full_wrappers] exit 0
+┌ Warning: Metal.jl uses unified memory by default, so scalar indexing will still be allowed on arrays that use it.
+│ To ensure operations run on the GPU, set `default_storage` to "private" in your LocalPreferences.toml,
+│ or use `Metal.PrivateStorage` when creating your `MtlArray`s.
+└ @ Metal
+Test Summary:       | Pass  Total  Time
+Full-order wrappers |   30     30  5.5s
+Test Summary:                     | Pass  Total  Time
+Device solver and mode forwarding |    6      6  0.5s
+
+[grid] exit 0
+Test Summary:                                 | Pass  Total  Time
+Period/depth grids against Float64 references |  612    612  1.8s
+Test Summary:                                 | Pass  Total  Time
+Period/depth grids against Float64 references |  611    611  5.1s
+Test Summary:                                | Pass  Total  Time
+Grid GPU eigensolvers and incomplete batches |   20     20  0.7s
+
+[appl] exit 0
+Test Summary:            | Pass  Total  Time
+CPU single-layer solvers |  296    296  6.3s
+Test Summary:             | Pass  Total  Time
+CPU modes and correlation |  204    204  2.6s
+Test Summary:                             | Pass  Total  Time
+CPU order bounds and factorization errors |   23     23  0.1s
+Test Summary:                           | Pass  Total  Time
+Paired Apple scans with shared geometry |  254    254  0.7s
+Test Summary:                              | Pass  Total  Time
+Float32 low-mode accuracy and conditioning |   16     16  0.3s
+
+[metal] exit 0
+┌ Warning: Metal.jl uses unified memory by default, so scalar indexing will still be allowed on arrays that use it.
+│ To ensure operations run on the GPU, set `default_storage` to "private" in your LocalPreferences.toml,
+│ or use `Metal.PrivateStorage` when creating your `MtlArray`s.
+└ @ Metal
+Test Summary:               | Pass  Total  Time
+Metal scalar and full order |   85     85  5.5s
+Test Summary:                               | Pass  Total  Time
+Paired scans, device solvers and truncation |  193    193  2.2s
+Test Summary:                      | Pass  Total  Time
+Cached modes, callbacks and errors |   18     18  0.5s
+Test Summary:                             | Pass  Total  Time
+Cutoff, nonfinite input and large batches |   28     28  0.4s
+
+[dynamic_loading] exit 0
+Test Summary:                            | Pass  Total  Time
+TM loading in a dynamic benchmark module |    3      3  0.8s
+
+[quick] exit 0
+Starting TE cpu_full
+TE cpu_full grid 1/2: 477.291 us
+TE cpu_full scalar 1/2: 1778.083 us
+TE cpu_full grid 2/2: 455.917 us
+TE cpu_full scalar 2/2: 1457.333 us
+TE full cpu_grid vs cpu_scalar DR=1.8735013540549517e-16 DT=8.881784197001252e-16
+Starting TE metal_sample
+TE metal_sample grid_jacobi 1/2: 6002.667 us
+TE metal_sample scalar 1/2: 60777.75 us
+TE metal_sample grid_cpu 1/2: 2348.291 us
+TE metal_sample scalar 2/2: 60134.709 us
+TE metal_sample grid_cpu 2/2: 1750.542 us
+TE metal_sample grid_jacobi 2/2: 1727.083 us
+TE sample grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TE sample grid_jacobi vs metal_scalar DR=1.0700896382331848e-6 DT=1.77919864654541e-5
+Starting TE metal_full
+TE metal_full grid_cpu 1/2: 6245.875 us
+TE metal_full grid_jacobi 1/2: 4384.292 us
+TE metal_full scalar 1/1: 62452.875 us
+TE metal_full grid_cpu 2/2: 2369.75 us
+TE metal_full grid_jacobi 2/2: 1826.834 us
+TE full metal_scalar vs cpu_scalar DR=1.099721409341184e-6 DT=1.791217874524964e-5
+TE full metal_grid_cpu vs cpu_scalar DR=1.099721409341184e-6 DT=1.791217874524964e-5
+TE full grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TE full metal_grid_jacobi vs cpu_scalar DR=8.051845000467406e-8 DT=6.325806922724553e-7
+TE full grid_jacobi vs metal_scalar DR=1.0700896382331848e-6 DT=1.77919864654541e-5
+Starting TM cpu_full
+TM cpu_full grid 1/2: 482.291 us
+TM cpu_full scalar 1/2: 1291.708 us
+TM cpu_full scalar 2/2: 1168.416 us
+TM cpu_full grid 2/2: 454.458 us
+TM full cpu_grid vs cpu_scalar DR=2.5309615514501616e-15 DT=5.179190409876355e-14
+Starting TM metal_sample
+TM metal_sample grid_cpu 1/2: 2962.25 us
+TM metal_sample grid_jacobi 1/2: 3242.75 us
+TM metal_sample scalar 1/2: 59079.916 us
+TM metal_sample grid_cpu 2/2: 2097.292 us
+TM metal_sample scalar 2/2: 54272.542 us
+TM metal_sample grid_jacobi 2/2: 2854.291 us
+TM sample grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TM sample grid_jacobi vs metal_scalar DR=9.592622518539429e-8 DT=1.1920928955078125e-6
+Starting TM metal_full
+TM metal_full grid_cpu 1/2: 2662.0 us
+TM metal_full grid_jacobi 1/2: 2881.667 us
+TM metal_full scalar 1/1: 78191.959 us
+TM metal_full grid_jacobi 2/2: 3235.417 us
+TM metal_full grid_cpu 2/2: 2433.375 us
+TM full metal_scalar vs cpu_scalar DR=1.1360884049141373e-7 DT=9.222797513475101e-7
+TM full metal_grid_cpu vs cpu_scalar DR=1.1360884049141373e-7 DT=9.222797513475101e-7
+TM full grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TM full metal_grid_jacobi vs cpu_scalar DR=1.4713645317757096e-7 DT=1.3126220107517739e-6
+TM full grid_jacobi vs metal_scalar DR=9.592622518539429e-8 DT=1.1920928955078125e-6
+┌ Warning: Metal.jl uses unified memory by default, so scalar indexing will still be allowed on arrays that use it.
+│ To ensure operations run on the GPU, set `default_storage` to "private" in your LocalPreferences.toml,
+│ or use `Metal.PrivateStorage` when creating your `MtlArray`s.
+└ @ Metal
+
+[full] exit 0
+Starting TE cpu_full
+TE cpu_full grid 1/5: 41490.75 us
+TE cpu_full scalar 1/5: 195601.25 us
+TE cpu_full grid 2/5: 39025.125 us
+TE cpu_full scalar 2/5: 174104.792 us
+TE cpu_full grid 3/5: 39370.542 us
+TE cpu_full scalar 3/5: 173086.291 us
+TE cpu_full grid 4/5: 42177.917 us
+TE cpu_full scalar 4/5: 180494.708 us
+TE cpu_full scalar 5/5: 182010.75 us
+TE cpu_full grid 5/5: 37073.375 us
+TE full cpu_grid vs cpu_scalar DR=3.0184188481996443e-16 DT=1.887379141862766e-15
+Starting TE metal_sample
+TE metal_sample grid_jacobi 1/5: 2882.0 us
+TE metal_sample grid_cpu 1/5: 2851.167 us
+TE metal_sample scalar 1/5: 93582.25 us
+TE metal_sample grid_jacobi 2/5: 2915.958 us
+TE metal_sample grid_cpu 2/5: 2380.625 us
+TE metal_sample scalar 2/5: 93346.125 us
+TE metal_sample scalar 3/5: 93449.583 us
+TE metal_sample grid_jacobi 3/5: 2654.959 us
+TE metal_sample grid_cpu 3/5: 2377.042 us
+TE metal_sample scalar 4/5: 92434.875 us
+TE metal_sample grid_jacobi 4/5: 2647.208 us
+TE metal_sample grid_cpu 4/5: 2277.958 us
+TE metal_sample scalar 5/5: 92419.666 us
+TE metal_sample grid_jacobi 5/5: 2674.0 us
+TE metal_sample grid_cpu 5/5: 2398.25 us
+TE sample grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TE sample grid_jacobi vs metal_scalar DR=1.412816345691681e-6 DT=9.119510650634766e-6
+Starting TE metal_full
+TE metal_full scalar 1/3: 9.854918542e6 us
+TE metal_full grid_jacobi 1/5: 138047.583 us
+TE metal_full grid_cpu 1/5: 138190.792 us
+TE metal_full grid_jacobi 2/5: 137510.459 us
+TE metal_full scalar 2/3: 9.539931709e6 us
+TE metal_full grid_cpu 2/5: 138804.125 us
+TE metal_full grid_jacobi 3/5: 137645.375 us
+TE metal_full scalar 3/3: 9.497698333e6 us
+TE metal_full grid_cpu 3/5: 139016.041 us
+TE metal_full grid_jacobi 4/5: 137440.75 us
+TE metal_full grid_cpu 4/5: 138500.208 us
+TE metal_full grid_jacobi 5/5: 137541.334 us
+TE metal_full grid_cpu 5/5: 138556.5 us
+TE full metal_scalar vs cpu_scalar DR=2.653516615519491e-6 DT=3.029799631643071e-5
+TE full metal_grid_cpu vs cpu_scalar DR=2.653516615519491e-6 DT=3.029799631643071e-5
+TE full grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TE full metal_grid_jacobi vs cpu_scalar DR=1.9905935243896833e-7 DT=1.8537745815339068e-6
+TE full grid_jacobi vs metal_scalar DR=2.7120113372802734e-6 DT=3.02046537399292e-5
+Starting TM cpu_full
+TM cpu_full grid 1/5: 39810.5 us
+TM cpu_full scalar 1/5: 197547.125 us
+TM cpu_full grid 2/5: 36720.416 us
+TM cpu_full scalar 2/5: 181011.709 us
+TM cpu_full scalar 3/5: 180464.667 us
+TM cpu_full grid 3/5: 40095.542 us
+TM cpu_full grid 4/5: 37063.0 us
+TM cpu_full scalar 4/5: 181877.0 us
+TM cpu_full grid 5/5: 36790.792 us
+TM cpu_full scalar 5/5: 184690.042 us
+TM full cpu_grid vs cpu_scalar DR=3.2768926461201886e-15 DT=6.333822355486518e-14
+Starting TM metal_sample
+TM metal_sample scalar 1/5: 91042.875 us
+TM metal_sample grid_cpu 1/5: 2721.166 us
+TM metal_sample grid_jacobi 1/5: 2433.125 us
+TM metal_sample grid_jacobi 2/5: 2388.333 us
+TM metal_sample scalar 2/5: 83111.625 us
+TM metal_sample grid_cpu 2/5: 2662.0 us
+TM metal_sample scalar 3/5: 83152.209 us
+TM metal_sample grid_cpu 3/5: 2638.083 us
+TM metal_sample grid_jacobi 3/5: 2409.75 us
+TM metal_sample grid_jacobi 4/5: 2418.209 us
+TM metal_sample grid_cpu 4/5: 2263.291 us
+TM metal_sample scalar 4/5: 82874.75 us
+TM metal_sample scalar 5/5: 83493.125 us
+TM metal_sample grid_cpu 5/5: 2655.417 us
+TM metal_sample grid_jacobi 5/5: 2409.541 us
+TM sample grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TM sample grid_jacobi vs metal_scalar DR=1.1734664440155029e-7 DT=1.2516975402832031e-6
+Starting TM metal_full
+TM metal_full grid_cpu 1/5: 138667.625 us
+TM metal_full scalar 1/3: 8.580726208e6 us
+TM metal_full grid_jacobi 1/5: 137783.291 us
+TM metal_full grid_jacobi 2/5: 137829.208 us
+TM metal_full scalar 2/3: 8.653287167e6 us
+TM metal_full grid_cpu 2/5: 138550.25 us
+TM metal_full grid_jacobi 3/5: 137737.875 us
+TM metal_full grid_cpu 3/5: 137767.5 us
+TM metal_full scalar 3/3: 8.683110584e6 us
+TM metal_full grid_cpu 4/5: 131286.75 us
+TM metal_full grid_jacobi 4/5: 127734.083 us
+TM metal_full grid_cpu 5/5: 130785.458 us
+TM metal_full grid_jacobi 5/5: 131988.25 us
+TM full metal_scalar vs cpu_scalar DR=2.6934655539267993e-7 DT=1.2684124911510608e-6
+TM full metal_grid_cpu vs cpu_scalar DR=2.6934655539267993e-7 DT=1.2684124911510608e-6
+TM full grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TM full metal_grid_jacobi vs cpu_scalar DR=2.675052439213288e-7 DT=2.1723231216630445e-6
+TM full grid_jacobi vs metal_scalar DR=1.778826117515564e-7 DT=1.9669532775878906e-6
+┌ Warning: Metal.jl uses unified memory by default, so scalar indexing will still be allowed on arrays that use it.
+│ To ensure operations run on the GPU, set `default_storage` to "private" in your LocalPreferences.toml,
+│ or use `Metal.PrivateStorage` when creating your `MtlArray`s.
+└ @ Metal
+
+[layout] exit 0
+TE,accelerate,single,1
+TE,cpu,single,1
+TE,jacobi,single,1
+TE,ipt,single,1
+TE,accelerate,single,5
+TE,cpu,single,5
+TE,jacobi,single,5
+TE,ipt,single,5
+TE,accelerate,single,9
+TE,cpu,single,9
+TE,jacobi,single,9
+TE,ipt,single,9
+TE,accelerate,full,15
+TE,cpu,full,15
+TE,jacobi,full,15
+TE,accelerate,scan,5
+TE,cpu,scan,5
+TE,jacobi,scan,5
+TE,ipt,scan,5
+TM,accelerate,single,1
+TM,cpu,single,1
+TM,jacobi,single,1
+TM,accelerate,single,5
+TM,cpu,single,5
+TM,jacobi,single,5
+TM,accelerate,single,9
+TM,cpu,single,9
+TM,jacobi,single,9
+TM,accelerate,full,15
+TM,cpu,full,15
+TM,jacobi,full,15
+TM,accelerate,scan,5
+TM,cpu,scan,5
+TM,jacobi,scan,5
+┌ Warning: Metal.jl uses unified memory by default, so scalar indexing will still be allowed on arrays that use it.
+│ To ensure operations run on the GPU, set `default_storage` to "private" in your LocalPreferences.toml,
+│ or use `Metal.PrivateStorage` when creating your `MtlArray`s.
+└ @ Metal
+
+[confirm] exit 0
+TE,accelerate,single,1
+TE,cpu,single,1
+TE,jacobi,single,1
+TE,ipt,single,1
+TE,accelerate,single,5
+TE,cpu,single,5
+TE,jacobi,single,5
+TE,ipt,single,5
+TE,accelerate,single,9
+TE,cpu,single,9
+TE,jacobi,single,9
+TE,ipt,single,9
+TE,accelerate,full,15
+TE,cpu,full,15
+TE,jacobi,full,15
+TE,accelerate,scan,5
+TE,cpu,scan,5
+TE,jacobi,scan,5
+TE,ipt,scan,5
+TM,accelerate,single,1
+TM,cpu,single,1
+TM,jacobi,single,1
+TM,accelerate,single,5
+TM,cpu,single,5
+TM,jacobi,single,5
+TM,accelerate,single,9
+TM,cpu,single,9
+TM,jacobi,single,9
+TM,accelerate,full,15
+TM,cpu,full,15
+TM,jacobi,full,15
+TM,accelerate,scan,5
+TM,cpu,scan,5
+TM,jacobi,scan,5
+┌ Warning: Metal.jl uses unified memory by default, so scalar indexing will still be allowed on arrays that use it.
+│ To ensure operations run on the GPU, set `default_storage` to "private" in your LocalPreferences.toml,
+│ or use `Metal.PrivateStorage` when creating your `MtlArray`s.
+└ @ Metal
+
+[truncation] exit 0
+TE,accelerate,5,6885.916,5974.5002,7428.866399999999,2.220446049250313e-16,1.5543122344752192e-15,1.5446750655435937e-5,6.613670463656574e-5,0.0,0.0,2.2306842605512855e-5,,
+TE,cpu,5,38002.458,37613.765999999996,38246.225,0.0,0.0,1.584552228450775e-5,6.785988807678223e-5,4.578298631971456e-6,4.098146286583837e-5,2.3168453481048346e-5,,
+TE,jacobi,5,37676.708,37255.400200000004,37889.025200000004,0.0,0.0,1.547113060951233e-5,6.619095802307129e-5,1.5943414764102437e-7,1.9266917480054158e-6,2.2571301087737083e-5,,
+TE,ipt,5,37307.791,37132.7832,37622.9582,0.0,0.0,1.547113060951233e-5,6.619095802307129e-5,1.5943414764102437e-7,1.9266917480054158e-6,2.2571301087737083e-5,0,100
+TE,accelerate,9,17743.583,16361.8414,18287.7922,1.8735013540549517e-16,1.6653345369377348e-15,9.292053862741678e-7,4.079563761971716e-6,0.0,0.0,1.4365097276147765e-6,,
+TE,cpu,9,72527.0,71707.18400000001,72870.1,0.0,0.0,3.4030526876449585e-6,3.36766242980957e-5,5.05670019815968e-6,4.456143797529344e-5,3.310851752758026e-6,,
+TE,jacobi,9,71163.041,70772.1586,71339.5582,0.0,0.0,9.704381227493286e-7,4.172325134277344e-6,1.7713607076280669e-7,1.9717683303610567e-6,1.8361024558544159e-6,,
+TE,ipt,9,71475.417,71391.4754,71981.50779999999,0.0,0.0,9.704381227493286e-7,4.172325134277344e-6,1.7713607076280669e-7,1.9717683303610567e-6,1.8361024558544159e-6,0,100
+TM,accelerate,5,6794.75,6332.341,7009.025,5.087943955039975e-15,9.470202400052585e-14,0.00033529880829908515,0.0014155492571267247,0.0,0.0,0.0012567234490163948,,
+TM,cpu,5,39010.083,38731.224799999996,39388.6418,0.0,0.0,0.00033527612686157227,0.0014154016971588135,1.7614249041980612e-7,9.610079207966749e-7,0.0012563342461362481,,
+TM,jacobi,5,38085.5,37542.8748,38135.574799999995,0.0,0.0,0.00033525191247463226,0.0014154613018035889,1.7614249041980612e-7,1.971899615649253e-6,0.0012565848883241415,,
+TM,accelerate,9,18051.708,17683.3248,18908.0082,4.621303340002214e-15,1.0325074129013956e-13,5.683550903099084e-5,0.0004316804486894643,0.0,0.0,0.00019962974369192032,,
+TM,cpu,9,73629.5,73513.6422,73992.1836,0.0,0.0,5.6889839470386505e-5,0.0004316568374633789,2.538783402741829e-7,1.1316551281614906e-6,0.0001999275991693139,,
+TM,jacobi,9,71370.833,71234.5502,71695.9832,0.0,0.0,5.690939724445343e-5,0.0004316270351409912,1.9123396824763383e-7,1.8492520190704909e-6,0.00019996846094727516,,
+┌ Warning: Metal.jl uses unified memory by default, so scalar indexing will still be allowed on arrays that use it.
+│ To ensure operations run on the GPU, set `default_storage` to "private" in your LocalPreferences.toml,
+│ or use `Metal.PrivateStorage` when creating your `MtlArray`s.
+└ @ Metal
+Test Summary:                 | Pass  Total     Time
+Apple truncated grids and IPT |   17     17  1m35.1s
+
+[ipt] exit 0
+N=40 Nc=1 points=1 IPT=1 GPU_Jacobi=0
+N=40 Nc=5 points=1 IPT=1 GPU_Jacobi=0
+N=40 Nc=9 points=1 IPT=1 GPU_Jacobi=0
+N=40 Nc=5 points=128 IPT=128 GPU_Jacobi=0
+Test Summary:                     | Pass  Total  Time
+Metal IPT status for layout cases |    4      4  1.8s

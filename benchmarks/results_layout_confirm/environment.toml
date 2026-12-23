@@ -1,0 +1,42 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+gpu = "NVIDIA GeForce RTX 4070"
+single_repeats = 15
+threads = 16
+accuracy = "Each backend is compared with its same-precision old implementation and independent Float64 reference using its actual input values. TM defaults to Li."
+cuda = "5.11.3"
+blas_threads = 1
+timing = "Randomized interleaved complete calls, wall microseconds, CUDA synchronized. MKL scans loop over scalar Float64 calls. CUDA scans use paired Float32 vectors. Outputs remain in their native memory."
+baseline_commit = "995dd4f"
+warmups = 3
+workers = 16
+julia = "1.12.5"
+samples = 21
+
+[current_sha256]
+"common\\cpu_scan.jl" = "ee41ca83cbc85bb59540e57dd2f0eaac07219d891e7e0a0a05fcda354e663e45"
+"common\\device_grid.jl" = "750dc36ad6fd5e545a60982ea74a9f34e5db7d3aeb35aa046b2ec3a893e9a123"
+"common\\grid.jl" = "644db7ad23bba33e8a56a0aae1ca03b366cdbbd88edb82677ce7036da41d2e74"
+"cuda\\batched_jacobi.jl" = "6172ad52f7f09d9c82a081c18f7ad1f7f1e7d83634a59d6c6858950ce6f382eb"
+"common\\compat.jl" = "c398024d254f8deb089df70167a378dfc1de3b532a4b19c686279f70c95ecae3"
+"cpu\\grid.jl" = "7c3c72e8cd0a5a44e57d65a03e41d0e038df396ff8f186e2e8e5440b463aded5"
+"common\\full_order.jl" = "70e74e1a32c9815528495f28a7beb7b78053dcc4b0cfe77f79f5e7f72b17c2e1"
+"cuda\\tm_solver.jl" = "ad8acde84fe74db1c6e8a75ee435559a6659facb2dc7188b091d72d10d12bbfb"
+"common\\ipt_kernel.jl" = "0450d8e6427059f3f9771b931000ccde2a72c4f1c5197d76a6687a5079ff14c9"
+"rcwa_CUDA.jl" = "3a4e4e73a9db7f9a45df83a2f3d720baadc37fa782e369d4b21f583179fba27f"
+"common\\jacobi_kernel.jl" = "55113a319fa1b64f5120ad131b23818a6f7a9aa45fba78765548aaab9bb7c627"
+"cuda\\cuda.jl" = "8dfca395365a68445bc571f9bd12b56b2bdd1045ffd5024a3915e2ad07811b21"
+"cpu\\mkl.jl" = "b2dae75f46a12a44e732ec0175674ab06b015292a00f5f81a2cd733c43ab6988"
+"cpu\\tm_solver.jl" = "cb1c53d9337a8bc2f9edbf19b1391abe72304bd65138204585279f88078cd133"
+"cuda\\eigen.jl" = "d7ebc298822f3df2e97aaa17fc7f9473705116f07ab9318bae5e7e0d0b705fff"
+"cuda\\te_solver.jl" = "fdf528210e537e1647a2a5256c625f83bdb24c299a87c8489639d3cf2df5bded"
+"rcwa_MKL.jl" = "8428c734bd3ecf0b1c7b509328eb9794ef253d3170157f3c2097ec0a89c826c3"
+"cpu\\modes.jl" = "10bb2e760fb05f534d9ef2c81f36c2ccb4d0b175119a4906fdad6dceb2261f78"
+"cpu\\te_solver.jl" = "74518ab76085a6f65d808629183805fa13debfbb2e2f66ac5bde7be50007292a"
+"cuda\\propagation.jl" = "f72c7f95f69e84495c7b65a71fae286f1d0a6b37b811038a4b6cb84a1e6bb86d"
+"common\\tm_geometry.jl" = "498af60634332e74fcf2eb19de16d0903ebd3f7213d60d62c5accb76c6b595c0"
+"cuda\\ipt.jl" = "82eb8b9f0766b9726cfe665ef976f8910e35a7ed95bd5c6fb02cedd6c0a63490"
+"cuda\\toeplitz.jl" = "5e0628fe0bfae5cba92ed8e9bea9a38944197a5aacc403ac256e043ede178778"
+
+[baseline_sha256]
+"rcwa_MKL.jl" = "08a44373a492430f679f77fd0d0f6e11db8a04314b1e4a67d00e6f8bcf24c17e"
+"rcwa_CUDA.jl" = "38eb7cf1aaf50d4b4fa6797791af7dfcdb26f954340ecdb8b212676674ad21b7"

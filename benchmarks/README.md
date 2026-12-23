@@ -1,4 +1,23 @@
-CUDA 性能验证
+RCWA 性能验证
+
+## Mac 周期与深度网格
+
+[Apple M4 Pro 实测、四后端比较和架构回归](REPORT_APPLE_GRID.md)包含快速截断、IPT 状态和旧版对照的复现命令。
+
+从仓库根目录运行。快速模式用 8×8 小网格检查调用和输出，写入临时目录。最后一条命令才生成正式结果。
+
+```sh
+julia --project=apple -e 'using Pkg; Pkg.instantiate()'
+julia --project=apple --threads=auto test/grid.jl
+julia --project=apple --threads=auto benchmarks/apple_grid.jl --quick
+julia --project=apple --threads=auto benchmarks/apple_grid.jl
+```
+
+正式测试固定周期 604:4:1000 nm、深度 304:4:700 nm、波长 632.8 nm、占空比 0.3、nr=n2=1.457、ng=n1=1。与 [Windows 基准](REPORT_GRID.md) 一致，按正角一级 Littrow 入射，N=Nc=15，输出 −2 到 +2 级。TM 在逐点和网格路径上都指定 Li，避免 AppleAccelerate 标量入口默认的 legacy 离散影响对照。
+
+AppleAccelerate 使用 Float64，最多 16 个 Julia 工作线程并行处理周期。Metal 使用 Float32，分别测试 CPU 特征求解和 GPU Jacobi。每个偏振测量 100×100 网格和 10×10 Metal 子集。每种完整 Metal 标量扫描实测 3 次，其余配置实测 5 次。Metal 计时包含同步，结果在计时后下载。正式模式可能需要数分钟。
+
+结果写入 `benchmarks/results_apple_grid/`，每次正式运行会覆盖同名文件。请保留 `environment.toml`、`samples.csv`、`summary.csv`、`accuracy.csv`。时间单位为微秒。误差表的 reference 列标明与 AppleAccelerate 或 Metal 逐点结果的比较，DR 和 DT 分别取五个级次中的最大绝对差。
 
 ## TM 对称化与傅里叶因子分解
 

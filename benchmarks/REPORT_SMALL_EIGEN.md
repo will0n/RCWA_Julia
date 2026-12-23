@@ -103,7 +103,7 @@ CPU 使用部分谱；两个 GPU Jacobi 和 GPU syevd 仍需对完整矩阵对�
 
 ## 复现与数据
 
-运行方式见 [实验说明](../experimental/README.md)。本机使用已验证的临时 Julia
+运行方式见 [实验说明](../cuda/README.md)。本机使用已验证的临时 Julia
 depot `rcwa-perf-depot`，其后接原用户 depot；没有更改全局包版本。
 
 - [首轮汇总](results_small_eigen/summary.csv)、[原始样本](results_small_eigen/samples.csv)、[数值误差](results_small_eigen/accuracy.csv)

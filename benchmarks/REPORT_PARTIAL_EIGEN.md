@@ -114,7 +114,7 @@ Nc=9 的约 0.3% 差异也落在明显的运行波动中，不据此宣布整体
 运行 `julia test/partial_eigen.jl` 可执行现有回归以及新增接口、任务映射、
 部分谱残差、正交性、非收敛/NaN 输入、RCWA 高对比度和截止附近检查。
 正式计时使用 `julia benchmarks/partial_eigen.jl`，复测加 `--confirm`。
-详细调用方式见 [实验 README](../experimental/README.md)。
+详细调用方式见 [实验 README](../cuda/README.md)。
 
 本机继续使用已验证的临时 Julia depot，未改动全局包版本。日志中仍存在之前
 CUDA 13.1 运行时与 13.0 预编译版本的提示；实际设备编译、执行及检查完成。

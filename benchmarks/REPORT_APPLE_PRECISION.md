@@ -17,7 +17,7 @@ Apple M4 Pro，Julia 1.13.5，Metal.jl 1.13.0，4 个 Julia 线程。采用[上�
 
 高阶横向波矢的平方随 N 近似二次增长。原 Appl 使用 LAPACK 的对称区间特征求解，矩阵整体尺度乘 Float32 的 eps 在 N=40 已约为 1e-4。低阶特征值的绝对误差与此量级相近，随后进入平方根、传播相位和边界匹配。单独收紧区间求解容差改善有限。作为阶段对照，在上述 TE 的 N=40 场景中，仅改用双精度特征分解并将特征对转回单精度，衍射效率误差从 7.14e-5 降至 6.62e-7，但整批从 7.13 增至 15.12 ms。只重算 Rayleigh 商仍有 2.42e-5 的误差。
 
-Metal [Jacobi](../common/jacobi_kernel.jl) 逐对旋转并直接更新对角元。[IPT](../experimental/ipt_kernel.jl) 计算 Rayleigh 商、检查残差和模态分离度，拒绝的点回退 Jacobi。两种算法在本例中保留了更高的低阶精度。Metal 默认 TE 仍使用 CPU 单精度求模，其误差也接近原 Appl。
+Metal [Jacobi](../common/jacobi_kernel.jl) 逐对旋转并直接更新对角元。[IPT](../common/ipt_kernel.jl) 计算 Rayleigh 商、检查残差和模态分离度，拒绝的点回退 Jacobi。两种算法在本例中保留了更高的低阶精度。Metal 默认 TE 仍使用 CPU 单精度求模，其误差也接近原 Appl。
 
 ## 采用的方法
 

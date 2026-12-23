@@ -1,0 +1,34 @@
+timing = "Wall microseconds, synchronized device outputs, randomized interleaving. Scalar Metal outputs remain on device. Full scalar Metal warms on subset only."
+platform = "Darwin"
+batch_size = 1024
+factorization = "li"
+metal = "1.13.0"
+N = 15
+workers = 14
+accuracy = "Selected-order maximum absolute difference per grid point. Full results compared to CPU scalar; Metal subset compared to Metal scalar."
+sample_indices = [1, 2, 3, 4, 5, 6, 7, 8]
+cpu = "apple-m4"
+blas_threads = 1
+threads = 14
+quick = true
+incidence = "littrow"
+samples = 2
+julia = "1.13.5"
+metal_scalar_full_samples = 1
+orders = [-2, -1, 0, 1, 2]
+parameters = "f=.3 nr=1.457 ng=n1=1 n2=1.457 wavelength=632.8"
+periods = "[604.0, 660.5714285714286, 717.1428571428571, 773.7142857142857, 830.2857142857143, 886.8571428571429, 943.4285714285714, 1000.0]"
+depths = "[304.0, 360.57142857142856, 417.14285714285717, 473.7142857142857, 530.2857142857143, 586.8571428571429, 643.4285714285714, 700.0]"
+blas = "LBTConfig([ILP64] libopenblas64_.0.3.30.dylib, [LP64] Accelerate, [ILP64] Accelerate)"
+
+[sha256]
+"rcwa_metal.jl" = "fd77502c6ea9fd843319661e1cbde08e3eb5c42ac586452ed2135d8e9acf4b94"
+"common/tm_geometry.jl" = "720a6297634f466cc9e6ea7fb98633ab70b89b67428cd476f23503e7a2b61afe"
+"benchmarks/apple_grid.jl" = "eeb7bf50823c44d84f9efeca03bb545350c4a4857eb1e941e56cec8bbb5c3477"
+"apple/propagation.jl" = "5e87a7a5a3667204917ea422fbe152a7a2e47bd925f0830321f41caa73bf59d5"
+"apple/cpu_scan.jl" = "717f72fb9dcec12d2c073fd2979d11675ee56a96565416af28196fa2c682ff0d"
+"common/device_grid.jl" = "750dc36ad6fd5e545a60982ea74a9f34e5db7d3aeb35aa046b2ec3a893e9a123"
+"apple/eigen.jl" = "ce2f418287ab042dd7efb0b8c0d63be98c4a595fbef507786767797acb6f5670"
+"cpu/grid.jl" = "7c3c72e8cd0a5a44e57d65a03e41d0e038df396ff8f186e2e8e5440b463aded5"
+"rcwa_appl.jl" = "4d1bc2a357366e2a22cefd7d3caf4c3cfb9877c8a0a92eb8ed54dc12c74de5e7"
+"common/grid.jl" = "644db7ad23bba33e8a56a0aae1ca03b366cdbbd88edb82677ce7036da41d2e74"

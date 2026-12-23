@@ -33,7 +33,7 @@ function integration_bench()
             "baseline_commit"=>"6390e0a","warmups"=>3,"samples"=>count,
             "single_repeats"=>CONFIRM ? 5 : 1,
             "baseline_sha256"=>Dict(f=>bytes2hex(sha256(read(joinpath(BASE_ROOT,f)))) for f in ("rcwa_MKL.jl","rcwa_CUDA.jl")),
-            "current_sha256"=>Dict(f=>bytes2hex(sha256(read(joinpath(ROOT,f)))) for f in ("rcwa_MKL.jl","rcwa_CUDA.jl","experimental/te_scan.jl","experimental/tm_scan.jl","common/cpu_solver.jl","common/cpu_modes.jl","common/tm_geometry.jl","common/jacobi_kernel.jl","experimental/ipt_kernel.jl","experimental/small_eigen.jl")),
+            "current_sha256"=>Dict(f=>bytes2hex(sha256(read(joinpath(ROOT,f)))) for f in ("rcwa_MKL.jl","rcwa_CUDA.jl","cuda/te_solver.jl","cuda/tm_solver.jl","cpu/te_solver.jl","cpu/modes.jl","common/tm_geometry.jl","common/jacobi_kernel.jl","common/ipt_kernel.jl","cuda/eigen.jl")),
             "timing"=>"Randomized interleaved complete calls, wall microseconds, CUDA synchronized. MKL scans loop over scalar Float64 calls. CUDA scans use paired Float32 vectors. Outputs remain in their native memory.",
             "accuracy"=>"Each backend is compared with its same-precision old implementation and independent Float64 reference using its actual input values. TM defaults to Li."))
     end
