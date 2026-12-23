@@ -56,9 +56,9 @@ r, t = fast_rcwa_TM(args..., 40, 5)
 q, W = modes_TM(1.0, .37, 1.65, 1.1, 1.0, 1.2, .71, .11, -40, 40)
 ```
 
-MKL 脚本的 TM 衍射效率采用直接乘积算子 E(KPK−I)。快速版先裁剪变换基中的模态，再乘前导 Cholesky 子块。与 CUDA 版比较时，应注意 CUDA 默认使用 Li 逆规则，且快速版的截断顺序不同。全阶对照可选 CUDA 的 `factorization=:direct_p`。
+MKL 的 `rcwa_TM`、`fast_rcwa_TM` 和 `modes_TM` 与 CUDA 的 TM 求解器采用相同的因子分解选项，默认使用 Li 逆规则（`factorization=:li`）。也可选 `:strict` 或 `:direct_p`。快速版先在完整傅里叶基中恢复物理模态，再保留中心行。旧版的 `:direct_p` 算子可用显式参数选择，截断顺序统一使用新版。详见 [MKL 速度和精度对照](benchmarks/REPORT_MKL_TM.md)。
 
-`modes_TE` 返回单位范数向量。`modes_TM` 使用严格算子 E(KE⁻¹K−I)，按 vᵀPv=1 归一化，P 是逆介电常数的傅里叶卷积矩阵。运行 `julia --project=. test/mkl.jl` 验证 CPU 版。
+`modes_TE` 返回单位范数向量。`modes_TM` 按 vᵀPv=1 归一化，P 是逆介电常数的傅里叶卷积矩阵。运行 `julia --project=. test/mkl.jl` 验证 CPU 版，有 NVIDIA GPU 时可另运行 `julia --project=. test/mkl_cuda.jl` 交叉验证。
 
 ## 历史脚本与报告
 

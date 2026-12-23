@@ -67,58 +67,11 @@ function rcwa_TE(p::T, f::T, d::T, nr::T, ng::T,
     return DR,DT
 end
 
+"Full-order TM diffraction. The default uses Li's inverse rule."
 function rcwa_TM(p::T, f::T, d::T, nr::T, ng::T,
-    n1::T, n2::T, λ::T, θ::T, N::Integer) where {T<:AbstractFloat}
-
-    M = 2*N+1 #total number of diffraction orders
-    ind0 = N+1 #index of the 0th order
-    k0 = 2*pi/λ
-    ieps0 = 1/nr^2*f + 1/ng^2*(1-f)
-    iEps = [(1/nr^2-1/ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    P = SymmetricToeplitz([[ieps0];iEps])
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = SymmetricToeplitz([[eps0];Eps])
-    chol = cholesky(E)
-    L = chol.L
-    U = chol.U
-    kx = [n1 * sin(θ) - i * (λ/p) for i=-N:N]
-    kx_2 = kx.^2
-    KX = Diagonal(kx)
-    EB = U*(KX*P*KX - I)*L
-    qsqr,W0 = eigen(Symmetric(EB));
-    W = L*W0
-    q = sqrt.(complex.(qsqr))
-    Q = Diagonal(q)
-    V = (U\W0)*Q
-    X = Diagonal(exp.(-k0*d.*q))
-    #y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
-    y1 = sqrt_m.(n1^2 .- kx_2) ./ n1^2
-    Y1 = Diagonal(y1)
-    #y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
-    y2 = sqrt_m.(n2^2 .- kx_2) ./ n2^2
-    Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    AA = [[M1 M2]; [M3 M4]]
-    vt = 1.0im*(cos(θ)/n1 + @views y1[ind0])
-    VD = complex.(zeros(2*M))
-    VD[ind0] = vt
-    VC = AA \ VD #solve A*VC = VD
-    Vinc = complex.(zeros(M))
-    Vinc[ind0] = complex(1.0)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    nci = n1/cos(θ)
-    DR::Array{Float64} = abs2.(VR) .* real(y1.*nci)
-    DT::Array{Float64} = abs2.(VT) .* real(y2.*nci)
-    return DR,DT
+                 n1::T, n2::T, λ::T, θ::T, N::Integer;
+                 factorization=:li) where {T<:AbstractFloat}
+    fast_rcwa_TM(p,f,d,nr,ng,n1,n2,λ,θ,N,N;factorization)
 end
 
 function fast_rcwa_TE(p::T, f::T, d::T, nr::T, ng::T,
@@ -171,62 +124,87 @@ function fast_rcwa_TE(p::T, f::T, d::T, nr::T, ng::T,
     return DR,DT
 end
 
+# E and P are finite Fourier convolutions of ε and 1/ε, respectively.
+function _mkl_convolution(a,b,f,n)
+    coeff = [a*f+b*(1-f); [(a-b)*sinc(f*i)*f for i in 1:n-1]]
+    [coeff[abs(i-j)+1] for i in 1:n, j in 1:n]
+end
+
+# Return the lowest length(rows) modes of the FULL operator. Transform the
+# entire eigenvector before selecting physical Fourier rows, as in CUDA.
+function _mkl_tm_modes(p,f,nr,ng,n1,λ,θ,orders,rows,factorization)
+    factorization in (:li,:strict,:direct_p) ||
+        throw(ArgumentError("unknown TM factorization $factorization"))
+    all(x -> isfinite(x) && x > 0, (p,nr,ng,n1,λ)) && 0 <= f <= 1 && isfinite(θ) ||
+        throw(ArgumentError("expected positive indices, wavelength and period, and 0 <= f <= 1"))
+    n,k = length(orders),length(rows)
+    E = _mkl_convolution(nr^2,ng^2,f,n)
+    P = factorization == :strict && k < n ? nothing :
+        _mkl_convolution(inv(nr^2),inv(ng^2),f,n)
+    K = Diagonal(n1*sin(θ) .- orders .* (λ/p))
+    L = cholesky!(Symmetric(E,:L)).L
+    if factorization == :li
+        # P=R*R', H=R⁻¹(K E⁻¹ K-I)R⁻ᵀ. Use triangular solves throughout.
+        R = cholesky(Symmetric(P)).L
+        Z = L \ Matrix(K)
+        H = (R \ (Z'*Z-I)) / R'
+    elseif factorization == :strict
+        Z = L \ (K*Matrix(L))
+        H = Z'*Z - L'*L
+    else
+        H = L'*(K*P*K-I)*L
+    end
+    F = k == n ? eigen!(Symmetric(H)) : eigen!(Symmetric(H),1:k)
+    W = if factorization == :li
+        (R' \ F.vectors)[rows,:]
+    else
+        # Only materialize the requested rows of L*U, retaining all n columns of L.
+        L[rows,:]*F.vectors
+    end
+    return F.values,W,L,P,K.diag[rows]
+end
+
+"""
+    fast_rcwa_TM(..., N, Nc; factorization=:li)
+
+Use :li, :strict or :direct_p as in the CUDA solver. Return Float64 efficiencies
+for orders -Nc:Nc, keeping all 2N+1 harmonics in the eigenproblem.
+"""
 function fast_rcwa_TM(p::T, f::T, d::T, nr::T, ng::T,
-    n1::T, n2::T, λ::T, θ::T, N::Integer, Nc::Integer) where {T<:AbstractFloat}
-    ind0 = N+1 #index of the 0th order
-    k0 = 2*pi/λ
-    ieps0 = 1/nr^2*f + 1/ng^2*(1-f)
-    iEps = [(1/nr^2-1/ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    P = SymmetricToeplitz([[ieps0];iEps])
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
-    E = SymmetricToeplitz([[eps0];Eps])
-    chol = cholesky(E)
-    L = chol.L
-    U = chol.U
-    kx = [n1 * sin(θ) - i * (λ/p) for i=-N:N]
-    kx_2a = kx.^2
-    KX = Diagonal(kx)
-    EB = U*(KX*P*KX - I)*L
-    M = 2*Nc+1 #total number of diffraction orders
-    qsqr,W0 = eigen(Symmetric(EB), 1:M)
-    # This MKL approximation restricts the transformed basis before recovering W.
-    W0 = W0[ind0-Nc:ind0+Nc,:]
-    LL = LowerTriangular(L[1:M,1:M])
-    UU = UpperTriangular(U[1:M,1:M])
-    W = LL*W0
-    q = sqrt.(complex.(qsqr))
-    kx_2 = @views kx_2a[(ind0-Nc):(ind0+Nc)]
-    ind0 = Nc+1 #new index of the 0th order
-
-    Q = Diagonal(q)
-    V = (UU\W0)*Q
-    X = Diagonal(exp.(-k0*d.*q))
-    y1 = map(sqrt_m, n1^2 .- kx_2)./n1^2
-    Y1 = Diagonal(y1)
-    y2 = map(sqrt_m, n2^2 .- kx_2)./n2^2
-    Y2 = Diagonal(y2)
-    Y1W = 1.0im.*(Y1*W)
-    M1 = Y1W + V
-    M2 = (Y1W - V)*X
-    Y2W = 1.0im.*(Y2*W)
-    M3 = (Y2W - V)*X
-    M4 = Y2W + V
-
-    AA = [[M1 M2]; [M3 M4]]
-    vt = 1.0im*(cos(θ)/n1 + @views y1[ind0])
-    VD = complex.(zeros(2*M))
-    VD[ind0] = vt
-    VC = AA \ VD #solve A*VC = VD
-    Vinc = complex.(zeros(M))
-    Vinc[ind0] = complex(1.0)
-    WX = W*X
-    VT = [WX W]*VC
-    VR = [W WX]*VC - Vinc
-    nci = n1/cos(θ)
-    DR::Array{Float64} = abs2.(VR) .* real(y1.*nci)
-    DT::Array{Float64} = abs2.(VT) .* real(y2.*nci)
-    return DR,DT
+                      n1::T, n2::T, λ::T, θ::T, N::Integer, Nc::Integer;
+                      factorization=:li) where {T<:AbstractFloat}
+    0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
+    isfinite(n2) && n2 > 0 && isfinite(d) || throw(ArgumentError("invalid output index or depth"))
+    N,Nc = Int(N),Int(Nc)
+    k = 2Nc+1
+    rows = (N+1-Nc):(N+1+Nc)
+    # Match the CUDA MKL backend's Float64 modal solve and keep the CPU
+    # boundary calculation in double precision, including for Float32 inputs.
+    p,f,d,nr,ng,n1,n2,λ,θ = Float64.((p,f,d,nr,ng,n1,n2,λ,θ))
+    vals,W,L,P,kx = _mkl_tm_modes(p,f,nr,ng,n1,λ,θ,-N:N,rows,factorization)
+    if factorization == :li
+        EW = P[rows,rows]*W
+    else
+        # E is Toeplitz: its leading and central k×k principal blocks coincide.
+        Lc = LowerTriangular(L[1:k,1:k])
+        EW = Lc' \ (Lc \ W)
+    end
+    q = sqrt.(complex.(vals))
+    V = EW .* transpose(q)
+    x = exp.((-2π*d/λ) .* q)
+    y1 = sqrt_m.(n1^2 .- kx.^2) ./ n1^2
+    y2 = sqrt_m.(n2^2 .- kx.^2) ./ n2^2
+    A,B = (im .* y1) .* W, (im .* y2) .* W
+    system = [A+V (A-V).*transpose(x); (B-V).*transpose(x) B+V]
+    nc = cos(θ)/n1
+    rhs = zeros(ComplexF64,2k)
+    rhs[Nc+1] = im*(nc+y1[Nc+1])
+    ldiv!(lu!(system),rhs)
+    a,b = view(rhs,1:k),view(rhs,k+1:2k)
+    vt = W*(x.*a .+ b)
+    vr = W*(a .+ x.*b)
+    vr[Nc+1] -= 1
+    return abs2.(vr).*real.(y1./nc), abs2.(vt).*real.(y2./nc)
 end
 
 function modes_TE(p::T, f::T, nr::T, ng::T,
@@ -284,33 +262,15 @@ function xcorr_centered(x::AbstractVector{T}, y::AbstractVector{T}, o1::Integer,
     return out
 end
 
+"TM propagation constants and physical Fourier modes, normalized to v′Pv=1."
 function modes_TM(p::T, f::T, nr::T, ng::T,
-    n1::T, n2::T, λ::T, θ::T, O1::Integer, O2::Integer) where {T<:AbstractFloat}
-
-    M = O2-O1+1 #total number of diffraction orders
-    k0 = 2*pi/λ
-    eps0 = nr^2*f + ng^2*(1-f)
-    Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(M-1)]
-    ieps0 = 1/nr^2*f + 1/ng^2*(1-f)
-    # The modal norm uses the full difference range, independent of the order origin.
-    iEps = [ieps0; [(inv(nr^2)-inv(ng^2))*sinc(f*i)*f for i in 1:M-1]]
-    P = SymmetricToeplitz(iEps)
-    E = SymmetricToeplitz([[eps0];Eps])
-    chol = cholesky(E)
-    L = chol.L
-    U = chol.U
-    kx = [n1 * sin(θ) - i * (λ/p) for i=O1:O2]
-    kx_2 = kx.^2
-    KX = Diagonal(kx)
-    Z = L\(KX*L)
-    EB = Z' * Z - U * L #EB is Symmetric
-    qsqr,w0 = eigen(Symmetric(EB));
-    w = L * w0
-    q = sqrt.(complex.(-qsqr))
-    for i = 1:M
-        v = w[:,i]
-        s = sqrt(dot(v,P*v))
-        w[:,i] ./= s
+                  n1::T, n2::T, λ::T, θ::T, O1::Integer, O2::Integer;
+                  factorization=:li) where {T<:AbstractFloat}
+    O1 <= O2 || throw(ArgumentError("expected O1 <= O2"))
+    orders = Int(O1):Int(O2)
+    vals,W,_,P,_ = _mkl_tm_modes(p,f,nr,ng,n1,λ,θ,orders,1:length(orders),factorization)
+    for v in eachcol(W)
+        v ./= sqrt(dot(v,P*v))
     end
-    return q,w
+    return sqrt.(complex.(-vals)),W
 end
