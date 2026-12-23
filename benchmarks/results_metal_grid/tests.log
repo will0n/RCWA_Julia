@@ -1,0 +1,30 @@
+[mgrid-metal]
+Test Summary:               | Pass  Total  Time
+Metal scalar and full order |   85     85  5.6s
+Test Summary:                               | Pass  Total  Time
+Paired scans, device solvers and truncation |  193    193  1.9s
+Test Summary:                      | Pass  Total  Time
+Cached modes, callbacks and errors |   18     18  0.5s
+Test Summary:                             | Pass  Total  Time
+Cutoff, nonfinite input and large batches |   28     28  0.4s
+Test Summary:                       | Pass  Total  Time
+Metal grid pivoting and batch reuse |  701    701  3.3s
+[mgrid-grid]
+Test Summary:                                 | Pass  Total  Time
+Period/depth grids against Float64 references |  612    612  1.8s
+Test Summary:                                 | Pass  Total  Time
+Period/depth grids against Float64 references |  611    611  5.0s
+Test Summary:                                | Pass  Total  Time
+Grid GPU eigensolvers and incomplete batches |   20     20  0.6s
+[mgrid-full_wrappers]
+Test Summary:       | Pass  Total  Time
+Full-order wrappers |   30     30  5.4s
+Test Summary:                     | Pass  Total  Time
+Device solver and mode forwarding |    6      6  0.4s
+[mgrid-namespaces]
+Test Summary:                              | Pass  Total   Time
+Backend namespaces and legacy entry points |   38     38  10.8s
+[metal-final]
+Test Summary:              | Pass  Total   Time
+Metal grid versus baseline |   82     82  26.3s
+Total: 2424

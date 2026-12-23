@@ -30,17 +30,91 @@ function _metal_factors!(q,x,y1,y2,nc,values,waves,angles,p,d,n1,n2,::Val{TM}) w
     return
 end
 
-# Partial pivoting. Each lane updates complete columns, including the RHS.
+# The first SIMD group reduces at most 62 candidates. Match the serial
+# pivot rule on ties (first row), ignoring zero and NaN magnitudes.
+@inline function _grid_pivot(A,j,n,t)
+    best,row = 0f0,Int32(0)
+    i = j+t-1
+    if i <= n
+        a = @inbounds abs2(A[i,j])
+        if a > best
+            best,row = a,Int32(i)
+        end
+    end
+    if i+32 <= n
+        a = @inbounds abs2(A[i+32,j])
+        if a > best
+            best,row = a,Int32(i+32)
+        end
+    end
+    delta = Int32(16)
+    while delta > 0
+        a = simd_shuffle_down(best,delta)
+        r = simd_shuffle_down(row,delta)
+        if t <= delta && (a > best || (a == best && r < row))
+            best,row = a,r
+        end
+        delta >>= 1
+    end
+    return row
+end
+
+# Separate the row swap from the trailing update. Each lane reuses a
+# pivot-column entry across a stripe of the remaining matrix.
+@inline function _grid_eliminate!(A,pivot,n,t,nt)
+    ratios = MtlThreadGroupArray(ComplexF32,63)
+    @inbounds for j in 1:n
+        if t <= 32
+            p = _grid_pivot(A,j,n,t)
+            t == 1 && (pivot[1] = p)
+        end
+        threadgroup_barrier(Metal.MemoryFlagThreadGroup)
+        row = Int(pivot[1])
+        row == 0 && return Int32(j)
+        diag = A[row,j]
+        col = j+t
+        if col <= n+1
+            top = A[row,col]
+            A[row,col] = A[j,col]
+            A[j,col] = top
+            ratios[col] = top*conj(diag)/abs2(diag)
+        end
+        threadgroup_barrier(Metal.MemoryFlagThreadGroup)
+        i = j+1+(t-1)%32
+        if i <= n
+            v = A[i == row ? j : i,j]
+            u = i+32 <= n ? A[i+32 == row ? j : i+32,j] : zero(ComplexF32)
+            c = j+1+(t-1)÷32
+            step = nt÷32
+            while c <= n+1
+                r = ratios[c]
+                A[i,c] -= v*r
+                if i+32 <= n
+                    A[i+32,c] -= u*r
+                end
+                c += step
+            end
+        end
+        threadgroup_barrier(Metal.MemoryFlagThreadGroup)
+        t == 1 && (A[j,j] = diag)
+    end
+    return Int32(0)
+end
+
+# Partial pivoting. CAP selects the tiled grid kernel. The general path
+# updates complete columns, including the RHS, one per lane.
 # The eliminated column is read-only until the next pivot. No pivot array
 # or separate forward substitution is needed for a single RHS.
 function _metal_boundary!(dr,dt,info,scratch,W,EW,q,x,y1,y2,nc,shared::Val{SHARED},
-                          periods_count=0,offset=0) where SHARED
+                          periods_count=0,offset=0,::Val{CAP}=Val(0)) where {SHARED,CAP}
     b = Int(threadgroup_position_in_grid_1d())
     mode = periods_count == 0 ? b : (offset+b-1)%periods_count+1
     t,nt = Int(thread_position_in_threadgroup_1d()),Int(threads_per_threadgroup_1d())
     k = size(q,1)
     n,center = 2k,k÷2+1
-    A = SHARED ? MtlThreadGroupArray(ComplexF32,(62,63)) : view(scratch,:,:,b)
+    capacity = CAP > 0 ? CAP : 62
+    A = SHARED ? MtlThreadGroupArray(ComplexF32,(capacity,capacity+1)) : view(scratch,:,:,b)
+    tiled = CAP > 0 && threads_per_simdgroup() == 32
     pivot = MtlThreadGroupArray(Int32,1)
     @inbounds for z in t:nt:k*k
         i,j = (z-1)%k+1,(z-1)÷k+1
@@ -55,50 +129,77 @@ function _metal_boundary!(dr,dt,info,scratch,W,EW,q,x,y1,y2,nc,shared::Val{SHARE
         end
     end
     _system_barrier(shared)
-    @inbounds for j in 1:n
-        if t == 1
-            best,row = 0f0,0
-            for i in j:n
-                a = abs2(A[i,j])
-                if a > best
-                    row,best = i,a
+    if tiled
+        code = _grid_eliminate!(A,pivot,n,t,nt)
+        if code != 0
+            t == 1 && (@inbounds info[b] = code)
+            return
+        end
+    else
+        @inbounds for j in 1:n
+            if t == 1
+                best,row = 0f0,0
+                for i in j:n
+                    a = abs2(A[i,j])
+                    if a > best
+                        row,best = i,a
+                    end
+                end
+                pivot[1] = Int32(row)
+                if row == 0
+                    info[b] = Int32(j)
                 end
             end
-            pivot[1] = Int32(row)
-            if row == 0
-                info[b] = Int32(j)
+            threadgroup_barrier(Metal.MemoryFlagThreadGroup)
+            row = Int(pivot[1])
+            row == 0 && return
+            diag = A[row,j]
+            for col in j+t:nt:n+1
+                top = A[row,col]
+                A[row,col] = A[j,col]
+                A[j,col] = top
+                ratio = top*conj(diag)/abs2(diag)
+                for i in j+1:n
+                    A[i,col] -= A[i == row ? j : i,j]*ratio
+                end
             end
-        end
-        threadgroup_barrier(Metal.MemoryFlagThreadGroup)
-        row = Int(pivot[1])
-        row == 0 && return
-        diag = A[row,j]
-        for col in j+t:nt:n+1
-            top = A[row,col]
-            A[row,col] = A[j,col]
-            A[j,col] = top
-            ratio = top*conj(diag)/abs2(diag)
-            for i in j+1:n
-                A[i,col] -= A[i == row ? j : i,j]*ratio
+            # Store the pivot on the diagonal only after the column has been read.
+            _system_barrier(shared)
+            if t == 1
+                A[j,j] = diag
             end
+            threadgroup_barrier(Metal.MemoryFlagThreadGroup)
         end
-        # Store the pivot on the diagonal only after the column has been read.
-        _system_barrier(shared)
-        if t == 1
-            A[j,j] = diag
-        end
-        threadgroup_barrier(Metal.MemoryFlagThreadGroup)
     end
     _system_barrier(shared)
-    @inbounds for j in n:-1:1
-        a = A[j,j]
-        v = A[j,n+1]*conj(a)/abs2(a)
-        for i in t:nt:j-1
-            A[i,n+1] -= A[i,j]*v
+    if tiled
+        # One SIMD group can update both halves of the RHS in order.
+        if t <= 32
+            @inbounds for j in n:-1:1
+                a = A[j,j]
+                v = A[j,n+1]*conj(a)/abs2(a)
+                simdgroup_barrier(Metal.MemoryFlagThreadGroup)
+                if t < j
+                    A[t,n+1] -= A[t,j]*v
+                end
+                if t+32 < j
+                    A[t+32,n+1] -= A[t+32,j]*v
+                end
+                t == 1 && (A[j,n+1] = v)
+                simdgroup_barrier(Metal.MemoryFlagThreadGroup)
+            end
         end
-        _system_barrier(shared)
-        if t == 1
-            A[j,n+1] = v
+    else
+        @inbounds for j in n:-1:1
+            a = A[j,j]
+            v = A[j,n+1]*conj(a)/abs2(a)
+            for i in t:nt:j-1
+                A[i,n+1] -= A[i,j]*v
+            end
+            _system_barrier(shared)
+            if t == 1
+                A[j,n+1] = v
+            end
         end
     end
     _system_barrier(shared)
@@ -232,25 +333,35 @@ function _grid_propagate(periods::Vector{Float32},depths::Vector{Float32},n1,n2,
     indices = MtlArray(Int32.(orders .+ (Int(Nc)+1)))
     total = P*D
     shared = k <= 31
-    for offset in 0:Int(batch_size):total-1
-        count = min(Int(batch_size),total-offset)
-        q = MtlArray{ComplexF32}(undef,k,count)
-        x,y1,y2 = similar(q),similar(q),similar(q)
-        nc = MtlArray{Float32}(undef,count)
-        info = MtlArray{Int32}(undef,count)
-        dr = MtlArray{Float32}(undef,k,count)
-        dt = similar(dr)
-        scratch = shared ? nothing : MtlArray{ComplexF32}(undef,2k,2k+1,count)
+    # Bound scratch by one batch. Commands on this queue consume each
+    # batch before the next one reuses its buffers. Only the tail differs.
+    cap = !shared || k < 11 ? 0 : k == 11 ? 22 : k <= 19 ? 38 : 62
+    threads = cap == 0 ? min(128,32*cld(2k,32)) : cap == 62 ? 320 : 128
+    info = MtlArray{Int32}(undef,total)
+    batch = min(Int(batch_size),total)
+    local q,x,y1,y2,nc,dr,dt,scratch
+    for offset in 0:batch:total-1
+        count = min(batch,total-offset)
+        if offset == 0 || count != batch
+            q = MtlArray{ComplexF32}(undef,k,count)
+            x,y1,y2 = similar(q),similar(q),similar(q)
+            nc = MtlArray{Float32}(undef,count)
+            dr = MtlArray{Float32}(undef,k,count)
+            dt = similar(dr)
+            scratch = shared ? nothing : MtlArray{ComplexF32}(undef,2k,2k+1,count)
+        end
+        codes = view(info,offset+1:offset+count)
         @metal threads=128 groups=cld(length(q),128) _metal_grid_factors!(
             q,x,y1,y2,nc,values,pp,dd,aa,wave,Float32(n1),Float32(n2),P,offset,Val(tm))
-        @metal threads=min(128,32*cld(2k,32)) groups=count _metal_boundary!(
-            dr,dt,info,scratch,W,field,q,x,y1,y2,nc,Val(shared),P,offset)
-        for (b,code) in pairs(Array(info))
-            code > 0 && error("singular boundary matrix at grid point $(offset+b) (pivot $code)")
-            code < 0 && error("nonfinite propagation at grid point $(offset+b)")
-        end
+        @metal threads=threads groups=count _metal_boundary!(
+            dr,dt,codes,scratch,W,field,q,x,y1,y2,nc,Val(shared),P,offset,Val(cap))
         @metal threads=128 groups=cld(count*length(orders),128) _metal_grid_gather!(
             out_r,out_t,dr,dt,indices,total,offset)
+    end
+    # Read status once, preserving the first failing global point.
+    for (point,code) in pairs(Array(info))
+        code > 0 && error("singular boundary matrix at grid point $point (pivot $code)")
+        code < 0 && error("nonfinite propagation at grid point $point")
     end
     return out_r,out_t
 end

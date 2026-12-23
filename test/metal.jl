@@ -127,3 +127,34 @@ end
         end
     end
 end
+
+@testset "Metal grid pivoting and batch reuse" begin
+    periods = Float32[604,748,1000]
+    depths = Float32[0,304,540,700]
+    # Exercise both sides of every shared-memory size transition, including
+    # the general device-memory path. Three batches with a short tail.
+    for nc in (4,5,6,9,10,15,16), factor in (:te,:li,:strict,:direct_p)
+        fn = factor == :te ? rcwa_TE_grid : rcwa_TM_grid
+        scalar = factor == :te ? fast_rcwa_TE : fast_rcwa_TM
+        opts = factor == :te ? (;) : (;factorization=factor)
+        args = (periods,depths,.3f0,1.457f0,1f0,1f0,1.457f0,632.8f0,16)
+        r,t = map(Array,fn(args...;Nc=nc,incidence=:littrow,batch_size=5,
+                           eigensolver=:jacobi,opts...))
+        @test size(r) == size(t) == (3,4,2nc+1)
+        for i in eachindex(periods), j in eachindex(depths)
+            p = periods[i]
+            theta = asin(632.8f0/(2p))
+            rr,tt = scalar(p,.3f0,depths[j],1.457f0,1f0,1f0,1.457f0,632.8f0,
+                           theta,16,nc;eigensolver=:jacobi,opts...)
+            @test r[i,j,:] == Array(rr)
+            @test t[i,j,:] == Array(tt)
+        end
+    end
+    # A zero modal basis makes the second period singular. Make sure the
+    # final status download reports its first occurrence across batches.
+    W = zeros(Float32,11,11,2)
+    W[:,:,1] .= Matrix{Float32}(I,11,11)
+    @test_throws "singular boundary matrix at grid point 2" RCWA_Metal._grid_propagate(
+        Float32[1,1],Float32[.2,.3],1f0,1.457f0,.71f0,Float32[0,0],5,5,
+        fill(-1f0,11,2),W,nothing,[0],1)
+end
