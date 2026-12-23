@@ -16,7 +16,7 @@ function apple_grid_adapter(mod,::Type{T};device=false,synchronize=()->nothing) 
         kw=pol===:TM ? (;factorization=:li) : (;)
         fn(T.(ps),T.(ds),T(.3),T(1.457),T(1),T(1),T(1.457),T(632.8),15;
            incidence=:littrow,orders=-2:2,workers=min(16,Threads.nthreads()),
-           eigensolver=solver,kw...)
+           batch_size=1024,eigensolver=solver,kw...)
     end
     (;scalar,grid,synchronize,T,device)
 end
@@ -74,6 +74,17 @@ function apple_grid_core(cpu,gpu;quick=false,out=quick ? mktempdir(;cleanup=fals
         TOML.print(io,env)
     end
     raw,summary,accuracy=[open(joinpath(out,f),"w") for f in ("samples.csv","summary.csv","accuracy.csv")]
+    physics=open(joinpath(out,"physics.csv"),"w")
+    println(physics,"pol,method,DT0_min,DT0_max,max_energy_error")
+    function checkphysics(pol,name,result)
+        # For these indices and periods, |m-1/2| ≥ 2.5 is evanescent
+        # on both sides, so -2:2 contains all propagating orders.
+        r,t=map(x->Float64.(Array(x)),result)
+        energy=maximum(abs,sum(r+t;dims=3) .- 1)
+        lo,hi=extrema(view(t,:,:,3))
+        println(physics,"$pol,$name,$lo,$hi,$energy")
+        flush(physics)
+    end
     println(raw,"pol,scope,method,sample,us")
     println(summary,"pol,scope,method,median_us,p10_us,p90_us")
     println(accuracy,"pol,scope,method,reference,period,depth,DR_max_abs,DT_max_abs")
@@ -132,6 +143,9 @@ function apple_grid_core(cpu,gpu;quick=false,out=quick ? mktempdir(;cleanup=fals
             cpu_scalar=()->apple_scalar_grid(cpu,pol,ps,ds)
             cpu_grid=()->cpu.grid(pol,ps,ds,:cpu)
             cr=record(pol,"cpu_full",[("scalar",cpu_scalar,count),("grid",cpu_grid,count)])
+            for name in ("scalar","grid")
+                checkphysics(pol,"cpu_"*name,cr[name])
+            end
             compare(pol,"full","cpu_grid","cpu_scalar",cr["grid"],cr["scalar"],ps,ds)
             sr=record(pol,"metal_sample",[
                 ("scalar",()->apple_scalar_grid(gpu,pol,sps,sds),count),
@@ -150,12 +164,13 @@ function apple_grid_core(cpu,gpu;quick=false,out=quick ? mktempdir(;cleanup=fals
             end
             gr=record(pol,"metal_full",jobs;warm=0)
             for name in ("scalar","grid_cpu","grid_jacobi")
+                checkphysics(pol,"metal_"*name,gr[name])
                 compare(pol,"full","metal_"*name,"cpu_scalar",gr[name],cr["scalar"],ps,ds)
                 name=="scalar" || compare(pol,"full",name,"metal_scalar",gr[name],gr["scalar"],ps,ds)
             end
         end
     finally
-        close(raw);close(summary);close(accuracy)
+        close(raw);close(summary);close(accuracy);close(physics)
     end
     println("Results: $out")
 end

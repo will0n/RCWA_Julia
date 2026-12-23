@@ -90,4 +90,4 @@ julia --project=. --threads=16 benchmarks/layout_mkl.jl $base
 
 [首轮计时](results_layout/summary.csv) · [独立复测](results_layout_confirm/summary.csv) · [逐点精度](results_layout_confirm/accuracy.csv) · [纯 CPU 复测](results_layout_confirm/mkl_repeat.csv) · [环境及哈希](results_layout_confirm/environment.toml) · [测试摘要](results_layout/tests.log)
 
-AppleAccelerate、Metal 尚未在 Mac 原生环境验证。请在 Mac 上运行 `julia --project=apple test/namespaces.jl` 及 Apple 专项测试。
+AppleAccelerate、Metal 的原生测试和同基线性能对照见 [Mac 实测报告](REPORT_APPLE_GRID.md)。

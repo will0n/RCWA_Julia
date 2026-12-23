@@ -1,6 +1,6 @@
 # TE/TM 周期与深度的二维扫描
 
-`rcwa_TE_grid` 和 `rcwa_TM_grid` 返回周期 × 深度 × 输出级次的 DR、DT。各后端共用[参数验证和入射角计算](../common/grid.jl)。MKL 和 AppleAccelerate 共用 [CPU 网格循环](../cpu/grid.jl)，CUDA 和 Metal 共用[逐周期模态准备](../common/device_grid.jl)。Apple 的两条路径完成了代码整合和语法检查，本机无法运行 AppleAccelerate 或 Metal。
+`rcwa_TE_grid` 和 `rcwa_TM_grid` 返回周期 × 深度 × 输出级次的 DR、DT。各后端共用[参数验证和入射角计算](../common/grid.jl)。MKL 和 AppleAccelerate 共用 [CPU 网格循环](../cpu/grid.jl)，CUDA 和 Metal 共用[逐周期模态准备](../common/device_grid.jl)。后续 [Mac 原生测试](REPORT_APPLE_GRID.md) 覆盖了 AppleAccelerate 和 Metal。
 
 ## 算例和计算方法
 

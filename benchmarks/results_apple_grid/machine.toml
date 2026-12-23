@@ -1,0 +1,15 @@
+tested_commit = "5522fbd95853fb804d7be3cefca7f8e2229a0d57"
+baseline_commit = "995dd4fd4d92f129a66de8942f332faca9b5c28d"
+model = "Mac16,7"
+chip = "Apple M4 Pro"
+cpu_cores = 14
+gpu_cores = 20
+memory_gib = 48
+os = "macOS 26.7.1 (25G241)"
+metal_support = "Metal 4"
+julia = "1.13.5"
+AppleAccelerate = "0.5.1"
+Metal = "1.13.0"
+ToeplitzMatrices = "0.8.5"
+auto_threads = 14
+benchmark_blas_threads = 1
