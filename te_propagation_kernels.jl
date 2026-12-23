@@ -1,20 +1,28 @@
 # Shared TE/TM propagation. Columns are modes, the last dimension is the scan.
+@inline _modal_index(point,W,::Nothing) = point
+@inline _modal_index(point,W,offset::Int) = (offset+point-1)%size(W,3)+1
+
 function te_factors_kernel!(q,x,y1,y2,nc,values,waves,angles,
-                            p::Float32,d::Float32,n1::Float32,n2::Float32,
-                            ::Val{TM}) where {TM}
+                            p,d,n1::Float32,n2::Float32,::Val{TM},offset) where {TM}
     z = (Int(blockIdx().x)-1)*Int(blockDim().x)+Int(threadIdx().x)
     k = size(q,1)
     if z <= length(q)
         i = (z-1)%k+1
         point = (z-1)÷k+1
         @inbounds begin
-            lam, theta = waves[point], angles[point]
+            if isnothing(offset)
+                mode,lam,period,depth = point,waves[point],p,d
+            else
+                mode = (offset+point-1)%length(p)+1
+                lam,period,depth = waves,p[mode],d[(offset+point-1)÷length(p)+1]
+            end
+            theta = angles[mode]
             order = i-(k+1)÷2
-            kx = muladd(-Float32(order),lam/p,n1*sin(theta))
+            kx = muladd(-Float32(order),lam/period,n1*sin(theta))
             kx2 = kx*kx
-            qi = sqrt(ComplexF32(values[i,point]))
+            qi = sqrt(ComplexF32(values[i,mode]))
             q[i,point] = qi
-            x[i,point] = exp(-(2f0*Float32(pi)/lam)*d*qi)
+            x[i,point] = exp(-(2f0*Float32(pi)/lam)*depth*qi)
             a1 = sqrt_m(n1*n1-kx2)
             a2 = sqrt_m(n2*n2-kx2)
             y1[i,point] = TM ? a1/(n1*n1) : a1
@@ -27,7 +35,7 @@ function te_factors_kernel!(q,x,y1,y2,nc,values,waves,angles,
     return
 end
 
-function te_boundary_kernel!(AA,rhs,W,EW,q,x,y1,y2,nc)
+function te_boundary_kernel!(AA,rhs,W,EW,q,x,y1,y2,nc,offset)
     z = (Int(blockIdx().x)-1)*Int(blockDim().x)+Int(threadIdx().x)
     k = size(q,1)
     # One thread for each entry of a k x k block.
@@ -36,8 +44,9 @@ function te_boundary_kernel!(AA,rhs,W,EW,q,x,y1,y2,nc)
         j = ((z-1)÷k)%k+1
         point = (z-1)÷(k*k)+1
         @inbounds begin
-            w = ComplexF32(W[i,j,point])
-            v = ComplexF32(EW[i,j,point])*q[j,point]
+            mode = _modal_index(point,W,offset)
+            w = ComplexF32(W[i,j,mode])
+            v = ComplexF32(EW[i,j,mode])*q[j,point]
             y1w = ComplexF32(0f0,1f0)*y1[i,point]*w
             y2w = ComplexF32(0f0,1f0)*y2[i,point]*w
             xx = x[j,point]
@@ -56,7 +65,7 @@ function te_boundary_kernel!(AA,rhs,W,EW,q,x,y1,y2,nc)
     return
 end
 
-function te_efficiencies_kernel!(DR,DT,W,solution,x,y1,y2,nc,info)
+function te_efficiencies_kernel!(DR,DT,W,solution,x,y1,y2,nc,info,offset)
     z = (Int(blockIdx().x)-1)*Int(blockDim().x)+Int(threadIdx().x)
     k = size(DR,1)
     if z <= length(DR)
@@ -65,10 +74,11 @@ function te_efficiencies_kernel!(DR,DT,W,solution,x,y1,y2,nc,info)
         @inbounds begin
             vt = zero(ComplexF32)
             vr = zero(ComplexF32)
+            mode = _modal_index(point,W,offset)
             for j in 1:k
                 a,b = solution[j,1,point],solution[j+k,1,point]
                 xx = x[j,point]
-                w = W[i,j,point]
+                w = W[i,j,mode]
                 vt += w*(xx*a+b)
                 vr += w*(a+xx*b)
             end

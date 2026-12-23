@@ -41,6 +41,9 @@ function te_scan_modes(A::CuArray{Float32,3},Nc::Integer;backend=:cpu,workers=1,
         l,V = CPUScan.cpu_scan(Array(A),k,rows;workers=workers)
         return CuArray(l),CuArray(V)
     elseif backend == :jacobi
+        if n <= 81 && 4*(n*n+n*k+5*(n+1)) > 48*1024
+            return SmallTEEigen.jacobi_transformed_batch(A,k,rows,CuArray(Matrix{Float32}(I,n,n)))
+        end
         return SmallTEEigen.jacobi_batch(A,k,rows)
     elseif backend == :ipt
         return SmallTEEigen.ipt_batch(A,k,rows)
@@ -83,6 +86,10 @@ function _propagate_scan(p,d,n1,n2,wavelengths,angles,N,Nc,values,vectors,ew)
     tm = !isnothing(ew)
     EW = tm ? _te_device_array(ew) : W
     size(EW) == size(W) || throw(DimensionMismatch("TM field matrices must have the same size"))
+    return _cuda_propagate(p,d,n1,n2,waves,theta,k,batch,l,W,EW,tm,nothing)
+end
+
+function _cuda_propagate(p,d,n1,n2,waves,theta,k,batch,l,W,EW,tm,offset)
     q = CuMatrix{ComplexF32}(undef,k,batch)
     x, y1, y2 = similar(q), similar(q), similar(q)
     nc = CuVector{Float32}(undef,batch)
@@ -94,9 +101,9 @@ function _propagate_scan(p,d,n1,n2,wavelengths,angles,N,Nc,values,vectors,ew)
     threads = 128
     blocks = cld(k*batch,threads)
     @cuda threads=threads blocks=blocks te_factors_kernel!(
-        q,x,y1,y2,nc,l,waves,theta,p,d,n1,n2,Val(tm))
+        q,x,y1,y2,nc,l,waves,theta,p,d,n1,n2,Val(tm),offset)
     @cuda threads=threads blocks=cld(k*k*batch,threads) te_boundary_kernel!(
-        AA,rhs,W,EW,q,x,y1,y2,nc)
+        AA,rhs,W,EW,q,x,y1,y2,nc,offset)
 
     # One pivoted factorization per system. Use a dedicated single-RHS kernel
     # for the solves (cuBLAS getrsBatched faults on some larger Windows cases).
@@ -107,11 +114,12 @@ function _propagate_scan(p,d,n1,n2,wavelengths,angles,N,Nc,values,vectors,ew)
     @cuda threads=solve_threads blocks=batch shmem=bytes te_lu_solve_kernel!(
         AA,rhs,pivots,info,Val(shared))
     @cuda threads=threads blocks=blocks te_efficiencies_kernel!(
-        DR,DT,W,rhs,x,y1,y2,nc,info)
+        DR,DT,W,rhs,x,y1,y2,nc,info,offset)
 
     # One small transfer for the entire batch, with no per-point scalar reads.
     pol = tm ? "TM" : "TE"
-    for (point,code) in pairs(Array(info))
+    for (index,code) in pairs(Array(info))
+        point = index + something(offset,0)
         code > 0 && error("singular $pol boundary matrix at point $point (pivot $code)")
         code == -2 && error("invalid $pol pivot at point $point")
         code < 0 && error("nonfinite $pol propagation at point $point (info=$code)")
@@ -147,4 +155,33 @@ function fast_rcwa_TE(p::Float32,f::Float32,d::Float32,nr::Float32,ng::Float32,
                       eigensolver=:cpu,workers=1,restart_interval=16,modes=nothing)
     fast_rcwa_TE_scan(p,f,d,nr,ng,n1,n2,wavelengths,angles,N,Nc;
                       backend=eigensolver,workers,restart_interval,modes)
+end
+
+function _grid_store!(R,T,r,t,rows,offset)
+    z = (blockIdx().x-1)*blockDim().x+threadIdx().x
+    b = size(r,2)
+    if z <= b*length(rows)
+        j,o = (z-1)%b+1,(z-1)÷b+1
+        @inbounds begin
+            R[offset+j,o] = r[rows[o],j]
+            T[offset+j,o] = t[rows[o],j]
+        end
+    end
+    return
+end
+
+function _grid_propagate(periods,depths,n1,n2,wave,angles,N,Nc,values,W,ew,orders,batch_size)
+    np,nd,k = length(periods),length(depths),2Nc+1
+    R = CuMatrix{Float32}(undef,np*nd,length(orders))
+    T = similar(R)
+    ps,ds,theta = CuArray(periods),CuArray(depths),CuArray(angles)
+    rows = CuArray(Int32.(orders .+ Nc .+ 1))
+    for offset in 0:batch_size:np*nd-1
+        count = min(batch_size,np*nd-offset)
+        r,t = _cuda_propagate(ps,ds,n1,n2,wave,theta,k,count,values,W,
+                              something(ew,W),!isnothing(ew),offset)
+        @cuda threads=128 blocks=cld(count*length(orders),128) _grid_store!(
+            R,T,r,t,rows,offset)
+    end
+    return reshape(R,np,nd,:),reshape(T,np,nd,:)
 end

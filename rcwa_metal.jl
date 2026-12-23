@@ -20,6 +20,7 @@ end
 
 Base.include(@__MODULE__, joinpath(@__DIR__, "apple/propagation.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "apple/eigen.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "common", "device_grid.jl"))
 
 function _metal_te_matrix!(A,coeff,params)
     z = Int(thread_position_in_grid_1d())

@@ -33,8 +33,10 @@ end
 # Partial pivoting. Each lane updates complete columns, including the RHS.
 # The eliminated column is read-only until the next pivot. No pivot array
 # or separate forward substitution is needed for a single RHS.
-function _metal_boundary!(dr,dt,info,scratch,W,EW,q,x,y1,y2,nc,shared::Val{SHARED}) where SHARED
+function _metal_boundary!(dr,dt,info,scratch,W,EW,q,x,y1,y2,nc,shared::Val{SHARED},
+                          periods_count=0,offset=0) where SHARED
     b = Int(threadgroup_position_in_grid_1d())
+    mode = periods_count == 0 ? b : (offset+b-1)%periods_count+1
     t,nt = Int(thread_position_in_threadgroup_1d()),Int(threads_per_threadgroup_1d())
     k = size(q,1)
     n,center = 2k,k÷2+1
@@ -42,7 +44,7 @@ function _metal_boundary!(dr,dt,info,scratch,W,EW,q,x,y1,y2,nc,shared::Val{SHARE
     pivot = MtlThreadGroupArray(Int32,1)
     @inbounds for z in t:nt:k*k
         i,j = (z-1)%k+1,(z-1)÷k+1
-        w,v = W[i,j,b],EW[i,j,b]*q[j,b]
+        w,v = W[i,j,mode],EW[i,j,mode]*q[j,b]
         a = ComplexF32(0,1)*y1[i,b]*w
         c = ComplexF32(0,1)*y2[i,b]*w
         A[i,j],A[i,j+k] = a+v,(a-v)*x[j,b]
@@ -104,8 +106,8 @@ function _metal_boundary!(dr,dt,info,scratch,W,EW,q,x,y1,y2,nc,shared::Val{SHARE
         vr,vt = zero(ComplexF32),zero(ComplexF32)
         for j in 1:k
             a,c = A[j,n+1],A[j+k,n+1]
-            vr += W[i,j,b]*(a+x[j,b]*c)
-            vt += W[i,j,b]*(x[j,b]*a+c)
+            vr += W[i,j,mode]*(a+x[j,b]*c)
+            vt += W[i,j,mode]*(x[j,b]*a+c)
         end
         vr -= Float32(i == center)
         dr[i,b] = abs2(vr)*real(y1[i,b])/nc[b]
@@ -156,4 +158,99 @@ end
 
 function propagate_te_scan(p,f,d,nr,ng,n1,n2,waves,angles,N,Nc,values,vectors)
     _propagate_scan(p,d,n1,n2,waves,angles,N,Nc,values,vectors,nothing)
+end
+
+# Period varies fastest. Angles are paired with periods and reused at each depth.
+function _metal_grid_factors!(q,x,y1,y2,nc,values,periods,depths,angles,
+                              wave,n1,n2,P,offset,::Val{TM}) where TM
+    z = Int(thread_position_in_grid_1d())
+    if z <= length(q)
+        k = size(q,1)
+        b = (z-1)÷k+1
+        g = offset+b-1
+        mode,depth = g%P+1,g÷P+1
+        order = (z-1)%k-k÷2
+        @inbounds begin
+            theta = angles[mode]
+            kx = muladd(-Float32(order),wave/periods[mode],n1*sin(theta))
+            a1,a2 = sqrt_m(n1*n1-kx*kx),sqrt_m(n2*n2-kx*kx)
+            y1[z] = TM ? a1/(n1*n1) : a1
+            y2[z] = TM ? a2/(n2*n2) : a2
+            if order == 0
+                nc[b] = TM ? cos(theta)/n1 : n1*cos(theta)
+            end
+            v = values[(z-1)%k+1,mode]
+            s = sqrt(abs(v))
+            phase = -(2f0*Float32(pi)/wave)*depths[depth]*s
+            q[z] = v >= 0 ? ComplexF32(s,0) : ComplexF32(0,s)
+            x[z] = v >= 0 ? ComplexF32(exp(phase),0) : ComplexF32(cos(phase),sin(phase))
+        end
+    end
+    return
+end
+
+function _metal_grid_gather!(out_r,out_t,dr,dt,indices,total,offset)
+    z = Int(thread_position_in_grid_1d())
+    count = size(dr,2)
+    if z <= count*length(indices)
+        b,order = (z-1)%count+1,(z-1)÷count+1
+        @inbounds begin
+            i = indices[order]
+            dest = offset+b+(order-1)*total
+            out_r[dest] = dr[i,b]
+            out_t[dest] = dt[i,b]
+        end
+    end
+    return
+end
+
+"""Propagate a period/depth grid using one modal solution per period."""
+function _grid_propagate(periods::Vector{Float32},depths::Vector{Float32},n1,n2,
+                         wave::Float32,angles::Vector{Float32},N,Nc,
+                         values,W,EW,orders::Vector{Int},batch_size::Integer)
+    P,D = length(periods),length(depths)
+    P > 0 && D > 0 && length(angles) == P ||
+        throw(ArgumentError("expected nonempty periods and depths with one angle per period"))
+    0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
+    batch_size > 0 || throw(ArgumentError("batch_size must be positive"))
+    all(x -> isfinite(x) && x > 0,periods) &&
+        all(isfinite,depths) && all(isfinite,angles) &&
+        isfinite(wave) && wave > 0 || throw(ArgumentError("invalid grid parameters"))
+    all(o -> -Nc <= o <= Nc,orders) ||
+        throw(ArgumentError("requested orders must lie in -Nc:Nc"))
+    k = 2Int(Nc)+1
+    size(values) == (k,P) && size(W) == (k,k,P) ||
+        throw(DimensionMismatch("expected one set of modes per period"))
+    tm = EW !== nothing
+    tm && size(EW) != size(W) && throw(DimensionMismatch("invalid TM field size"))
+    values,W = _device(values),_device(W)
+    field = tm ? _device(EW) : W
+    out_r = MtlArray{Float32}(undef,P,D,length(orders))
+    out_t = similar(out_r)
+    isempty(orders) && return out_r,out_t
+    pp,dd,aa = _device(periods),_device(depths),_device(angles)
+    indices = MtlArray(Int32.(orders .+ (Int(Nc)+1)))
+    total = P*D
+    shared = k <= 31
+    for offset in 0:Int(batch_size):total-1
+        count = min(Int(batch_size),total-offset)
+        q = MtlArray{ComplexF32}(undef,k,count)
+        x,y1,y2 = similar(q),similar(q),similar(q)
+        nc = MtlArray{Float32}(undef,count)
+        info = MtlArray{Int32}(undef,count)
+        dr = MtlArray{Float32}(undef,k,count)
+        dt = similar(dr)
+        scratch = shared ? nothing : MtlArray{ComplexF32}(undef,2k,2k+1,count)
+        @metal threads=128 groups=cld(length(q),128) _metal_grid_factors!(
+            q,x,y1,y2,nc,values,pp,dd,aa,wave,Float32(n1),Float32(n2),P,offset,Val(tm))
+        @metal threads=min(128,32*cld(2k,32)) groups=count _metal_boundary!(
+            dr,dt,info,scratch,W,field,q,x,y1,y2,nc,Val(shared),P,offset)
+        for (b,code) in pairs(Array(info))
+            code > 0 && error("singular boundary matrix at grid point $(offset+b) (pivot $code)")
+            code < 0 && error("nonfinite propagation at grid point $(offset+b)")
+        end
+        @metal threads=128 groups=cld(count*length(orders),128) _metal_grid_gather!(
+            out_r,out_t,dr,dt,indices,total,offset)
+    end
+    return out_r,out_t
 end

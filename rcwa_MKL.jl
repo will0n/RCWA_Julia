@@ -6,6 +6,7 @@ const _TM_MODE_DEFAULT = :li
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/tm_geometry.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_modes.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_solver.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_grid.jl"))
 
 "Full-order TM diffraction. The default uses Li's inverse rule."
 function rcwa_TM(p::T, f::T, d::T, nr::T, ng::T,

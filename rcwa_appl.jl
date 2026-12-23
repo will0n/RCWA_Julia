@@ -15,3 +15,4 @@ const _TM_MODE_DEFAULT = :strict
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_modes.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "common/tm_geometry.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "apple/cpu_scan.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "common/cpu_grid.jl"))

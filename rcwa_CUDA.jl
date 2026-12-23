@@ -206,6 +206,7 @@ function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
 end
 
 Base.include(@__MODULE__, joinpath(@__DIR__, "experimental", "tm_scan.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "common", "device_grid.jl"))
 
 #=
 function modes_TE(p::Float32, f::Float32, nr::Float32, ng::Float32, 
