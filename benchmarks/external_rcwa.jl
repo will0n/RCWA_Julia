@@ -10,7 +10,15 @@ function external(a,tm,gpu,method)
     layer = R.PatternedLayer(d,[R.ConstantPerm(ng^2),R.ConstantPerm(nr^2)],[R.Rectangle(f,1.)])
     model = R.RCWAModel([layer],top,bot)
     g = R.rcwagrid(N,0,p,p,rad2deg(theta),0.,w,top,gpu)
-    source = R.rcwasource(g)[tm ? 2 : 1]
+    source = if iszero(theta)
+        # The normalized cross product in rcwasource is undefined at normal
+        # incidence. Use the azimuth-zero limit (Ex,Ey) = (-1,0) or (0,1).
+        v = zeros(ComplexF64,2*(2N+1))
+        v[N+1+(tm ? 0 : 2N+1)] = tm ? -1 : 1
+        gpu ? CuArray(v) : v
+    else
+        R.rcwasource(g)[tm ? 2 : 1]
+    end
     method(source,model,g,w)
 end
 

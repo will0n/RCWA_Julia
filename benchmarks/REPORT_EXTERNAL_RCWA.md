@@ -23,6 +23,14 @@
 
 [完整结果与四分位数](results_external_rcwa/summary.csv) · [测试代码](external_rcwa.jl)
 
+## 正入射和非 Littrow 斜入射
+
+在仓库根目录执行 `julia --project=. --threads=1 benchmarks/external_angles.jl`。沿用上面的两组光栅和全阶 CPU 双精度设置，分别测试 0°、10°、20°、35°，方位角固定为 0°。每组先运行双方各一次，检查总功率差和能量守恒偏差均小于 1e-10，再随机交错测量 9 轮。每组加速比为 ETM 耗时中位数除以本项目 MKL 耗时中位数。
+
+正入射时，第三方 `rcwasource` 用于定义 TE 的叉积为零，无法归一化。因此只在 0° 时手动设置零级入射电场，取方位角为零、入射角趋近 0° 的极限，TE 为 (0, 1)，TM 为 (−1, 0)。角度保持精确的 0°。斜入射仍调用原包的源构造函数。TM 使用 `:strict`。
+
+[测试脚本](external_angles.jl) · [逐组耗时、总反射率、总透射率及误差](results_external_rcwa/angles.csv)
+
 ## 第三方 GPU 补测
 
 Julia 1.12.5 在第三方包的 Common/grids.jl 中拼接 GPU 对角矩阵时触发标量索引，禁用标量访问的标准设置下无法完成建模。单独的 [GPU 探测脚本](external_gpu_probe.jl) 只对第三方调用局部启用 CUDA.@allowscalar。使用周期 600 nm 的同一算例，每种方法预热后同步计时 5 次，输出总 R、T 和中位耗时（ms）。该包使用复双精度通用矢量求解，并将非厄米本征问题转回 CPU。此路径包含逐元素传输，不能解释为 GPU 计算内核本身的耗时。
