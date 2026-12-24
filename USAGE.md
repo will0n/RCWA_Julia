@@ -69,9 +69,30 @@ first_mode = Array(Wg)[:,1]  # 整批下载后再用 CPU 索引
 |---|---|---|
 | MKL | `:cpu` 和 `:auto` 均走 MKL。TE 可选 CPU `:ipt`，未通过验收回退 MKL | CPU |
 | CUDA | 默认 `:cpu`，可选 `:auto`、`:jacobi`，TE 另有 `:ipt` | 两个结果都是 CuArray，含 CPU 求模路径 |
-| AppleAccelerate、Metal | 共用 CPU 模态实现。独立 TM 历史默认值为 `:strict`，跨平台对照请显式传 `:li` | CPU |
+| AppleAccelerate | 默认 `:cpu` 和 `:auto` 使用 Accelerate。TE 可选自适应 CPU `:ipt`，未通过验收时直接求解 | CPU |
+| Metal | 默认 `:cpu` 和 `:auto` 使用 Accelerate。TE/TM 可显式选 `:jacobi`，TE 另有 `:ipt` | 前两者为 CPU 数组，显式 GPU 路径返回两个 MtlArray |
 
-MKL 和 CUDA 独立 TM 默认 `:li`，也接受 `:strict`、`:direct_p`。CUDA 在主机用 Float64 组装算子，默认用 MKL 求模再上传，输出与输入精度一致。显式 GPU 求模要求 Float32 且 m≤81。Jacobi 支持任意 k，求全谱后选列。IPT 要求 m 为 5 至 81 的奇数，k 为不超过 19 的奇数，拒绝时回退 GPU Jacobi。`:auto` 对 Float64 或 m>81 选择 MKL，对其余偶数 m 或偶数 k 选择 Jacobi，奇数时按下文 CUDA 策略取等效 `N=(m-1)÷2`、`Nc=(k-1)÷2`。详见[独立模态基准](benchmarks/REPORT_STANDALONE_MODES.md)。
+四个后端的独立 TM 均默认 `:li`，也接受 `:strict`、`:direct_p`。CUDA 在主机用 Float64 组装算子，默认用 MKL 求模再上传，输出与输入精度一致。显式 GPU 求模要求 Float32 且 m≤81。Jacobi 支持任意 k，求全谱后选列。IPT 要求 m 为 5 至 81 的奇数，k 为不超过 19 的奇数，拒绝时回退 GPU Jacobi。`:auto` 对 Float64 或 m>81 选择 MKL，对其余偶数 m 或偶数 k 选择 Jacobi，奇数时按下文 CUDA 策略取等效 `N=(m-1)÷2`、`Nc=(k-1)÷2`。详见[独立模态基准](benchmarks/REPORT_STANDALONE_MODES.md)。
+
+### Apple 独立求模示例
+
+```julia
+include("rcwa_appl.jl")
+include("rcwa_metal.jl")
+a = (600., .5, 1.457, 1., 1., 1.457, 632.8, asin(632.8/1200))
+q, W = RCWA_Appl.modes_TE(a..., Int32(-40), Int32(40); nmodes=7, eigensolver=:ipt)
+q0, W0 = RCWA_Metal.modes_TM(a..., -40, 40; factorization=:strict)
+qg, Wg, flags, stats = RCWA_Metal.modes_TE(Float32.(a)..., -40, 40;
+    nmodes=7, eigensolver=:ipt, adaptive=true, return_status=true, return_stats=true)
+@assert size(qg) == (7,) && size(Wg) == (81,7)
+@assert size(W0) == (81,81)
+```
+
+**迁移旧代码**　Apple 的独立 `modes_TM` 原默认 `:strict`，现在须显式传入该参数复现。衍射和网格接口默认值保持原样。四后端均保留位置参数，末两项为整数上下界，默认 `eigensolver=:cpu`。对输入精度 T，q 为 Complex{T}，W 为实数 T。Apple 主机求模支持 Float32、Float64，内部以 Float64 求解，再转换到输出精度。
+
+Metal 在主机以 Float64 组装算子。显式 GPU 只接受 Float32、m≤81，Jacobi 旋转全谱并保留 k 列。TE IPT 要求 m 为 5 至 81 的奇数且 k≤19，偶数 k 多求一列再裁剪。越界会报错，Float64 或更大问题可用 `:cpu` 或 `:auto`。单个小矩阵的 GPU 调度成本较高，当前自动策略保留主机路径。需要设备输出时显式指定 GPU 求解器。
+
+仅 Metal 独立 TE IPT 支持以上诊断参数。默认启用自适应预对角化，`adaptive=false` 可对照固定五阶预处理。`return_status=true` 在结果末尾追加单元素状态向量（0 表示接受，1 表示由 GPU Jacobi 重算），`return_stats=true` 追加含 `reasons` 与 `counts` 的统计。两项均默认关闭。详见 [Apple 实测](benchmarks/REPORT_APPLE_STANDALONE_MODES.md)。
 
 ### 扫描模态与结果复用
 
@@ -222,6 +243,8 @@ MKL 的 `rcwa_TM`、`fast_rcwa_TM` 和 `modes_TM` 与 CUDA 的 TM 求解器采�
 julia --project=apple -e 'using Pkg; Pkg.instantiate()'
 julia test/dynamic_loading.jl
 julia --project=apple test/appl.jl
+julia --project=apple test/apple_standalone_modes.jl
+julia --project=apple --threads=4 test/grid.jl
 julia --project=apple test/full_wrappers.jl
 julia --project=apple test/namespaces.jl
 julia --project=apple --threads=4 test/metal.jl
@@ -232,7 +255,7 @@ julia --project=apple benchmarks/apple_modes.jl
 
 不同 N、Nc 及扫描点数下的速度和精度见 [Appl Float32 精度报告](benchmarks/REPORT_APPLE_PRECISION.md)、[新旧版对照](benchmarks/apple_precision.csv) 和 [Metal 对照](benchmarks/apple_refined.csv)。[上一轮 Li 基准](benchmarks/REPORT_APPLE_LI.md) 保留了修正前的数据。
 
-[rcwa_appl.jl](rcwa_appl.jl) 支持 Float32、Float64，参数类型应统一。配对扫描返回两个 Float64 矩阵，每列对应一个点。Float32 输入时特征分解和传播使用单精度。Appl 衍射效率计算在截断之前，利用原矩阵残差联合修正最低的至多 7 个模态。该修正不改变 N 和 Nc，也不能替代截断收敛检查。每次扫描内共享几何矩阵，TM 的 Cholesky 分解及二次式系数只计算一次，各任务独立复用求解缓冲区。用 `workers` 指定任务数，默认为 1。
+[rcwa_appl.jl](rcwa_appl.jl) 支持 Float32、Float64，参数类型应统一。配对扫描返回两个 Float64 矩阵，每列对应一个点。衍射入口的 Float32 输入使用单精度特征分解和传播。Appl 衍射效率计算在截断之前，利用原矩阵残差联合修正最低的至多 7 个模态。该修正不改变 N 和 Nc，也不能替代截断收敛检查。每次扫描内共享几何矩阵，TM 的 Cholesky 分解及二次式系数只计算一次，各任务独立复用求解缓冲区。用 `workers` 指定任务数，默认为 1。
 
 为兼容历史 Apple 调用，AppleAccelerate 的 TM 单点省略关键字时保留旧算法（`:legacy`，直接乘积、先截断再还原场）。**批量 TM 默认采用 `:li`**。要与批量结果对照，单点请显式指定 `factorization=:li`。两种接口都支持 `:li`、`:strict` 和 `:direct_p`，这三种方式均先恢复物理场再截断，与 Metal 一致。
 

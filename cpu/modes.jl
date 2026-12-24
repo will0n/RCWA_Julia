@@ -121,6 +121,11 @@ function modes_TM(p::T, f::T, nr::T, ng::T,
     eigensolver in (:cpu,:auto) || throw(ArgumentError("unsupported TM eigensolver $eigensolver"))
     orders = Int(O1):Int(O2)
     vals,W,_,P,_ = _cpu_tm_modes(p,f,nr,ng,n1,λ,θ,orders,1:n,factorization;nmodes=k)
+    _normalized_tm_modes(vals,W,P,factorization)
+end
+
+function _normalized_tm_modes(vals,W,P,factorization)
+    k = length(vals)
     # For Li, W=R⁻ᵀU and P=RRᵀ, so W'PW=U'U=I already.
     factorization === :li && return sqrt.(complex.(-vals)),W
     PW = P*W

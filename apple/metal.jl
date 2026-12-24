@@ -6,9 +6,7 @@ using ToeplitzMatrices: SymmetricToeplitz
 using AppleAccelerate
 using Metal
 
-const _TM_MODE_DEFAULT = :strict
-Base.include(@__MODULE__, joinpath(@__DIR__, "..", "cpu", "modes.jl"))
-Base.include(@__MODULE__, joinpath(@__DIR__, "..", "common", "tm_geometry.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "modes.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "..", "common", "cpu_scan.jl"))
 
 @inline sqrt_m(x::Float32) = x >= 0 ? ComplexF32(sqrt(x),0) : ComplexF32(-0f0,-sqrt(-x))
@@ -28,4 +26,5 @@ Base.include(@__MODULE__, joinpath(@__DIR__, "..", "common", "device_grid.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "metal_te.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "metal_tm.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "..", "common", "full_order.jl"))
+include("metal_modes.jl")
 end

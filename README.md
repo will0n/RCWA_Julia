@@ -2,7 +2,7 @@
 
 用 Julia 的严格耦合波分析法（RCWA）计算各衍射级次的反射率和透射率。支持 TE、TM 单点计算和周期 × 深度扫描，可在 MKL、CUDA、AppleAccelerate 和 Metal 上运行。
 
-[函数使用指南](USAGE.md) · [扫描示例](examples/littrow_te.jl) · [性能与精度](benchmarks/REPORT_EXTERNAL_RCWA.md) · [Mac 测试报告](benchmarks/REPORT_APPLE_PR6.md)
+[函数使用指南](USAGE.md) · [扫描示例](examples/littrow_te.jl) · [性能与精度](benchmarks/REPORT_EXTERNAL_RCWA.md) · [Mac 回归](benchmarks/REPORT_APPLE_PR6.md) · [独立求模](benchmarks/REPORT_APPLE_STANDALONE_MODES.md)
 
 ## 适合哪些问题？
 

@@ -57,7 +57,7 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
             B[i,j] = i <= width && j <= width ? A[lo+i-1,lo+j-1,p] :
                      (i==j ? floatmax(Float32) : 0f0)
         end
-        _barrier()
+        _matrix_barrier(scratch)
         info = _shared(Int32,2)
         jacobi_kernel!(view(D,1:L),Q,info,view(B,1:L,1:L),Int32(1),
                        1f-8,Int32(12),Val(L),Val(L))
