@@ -1,4 +1,6 @@
 _cpu_diffraction_modes(H,k) = k == size(H,1) ? eigen(Symmetric(H)) : eigen(Symmetric(H),1:k)
+_te_point_modes(A,k,::Val{:cpu}) = _cpu_diffraction_modes(A,k)
+_te_point_modes(A,k,::Val{S}) where S = throw(ArgumentError("unknown TE eigensolver $S"))
 
 function sqrt_m(x::T) where {T<:AbstractFloat}
     # always return Complex{T}, type-stable
@@ -11,7 +13,8 @@ function sqrt_m(x::T) where {T<:AbstractFloat}
 end
 
 function fast_rcwa_TE(p::T, f::T, d::T, nr::T, ng::T,
-    n1::T, n2::T, λ::T, θ::T, N::Integer, Nc::Integer) where {T<:AbstractFloat}
+    n1::T, n2::T, λ::T, θ::T, N::Integer, Nc::Integer;
+    eigensolver=:cpu) where {T<:AbstractFloat}
     0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
 
     ind0 = N+1 #index of the 0th order
@@ -24,7 +27,7 @@ function fast_rcwa_TE(p::T, f::T, d::T, nr::T, ng::T,
     KX_2 = Diagonal(kx_2a)
     A = KX_2 - E
     M = 2*Nc+1 #total number of diffraction orders
-    qsqr,W = _cpu_diffraction_modes(A,M);
+    qsqr,W = _te_point_modes(A,M,Val(eigensolver))
     q = sqrt.(complex.(qsqr))
 
     if Nc != N

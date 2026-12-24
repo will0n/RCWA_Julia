@@ -1,8 +1,20 @@
 # RCWA_Julia · 单层一维光栅
 
-本项目使用 Julia 实现单层一维光栅的严格耦合波分析（RCWA），提供 TE、TM 单点计算和 GPU 批量扫描。
+RCWA_Julia 用 Julia 计算单层一维光栅各衍射级次的反射率和透射率。求解器分别处理 TE 和 TM 偏振，支持 MKL、CUDA、AppleAccelerate 和 Metal。扫描周期和深度时，每个周期只需求解一次模态，所有深度共享该结果。
+
+> **[性能对比与加速原因](benchmarks/REPORT_EXTERNAL_RCWA.md)** · 在 8 组单线程双精度 Littrow 算例中，本项目 MKL 相对 RigorousCoupledWaveAnalysis.jl 1.2.0 的 CPU ETM 加速 **7.96～21.42 倍**，总反射率和总透射率最大绝对差为 **1.47 × 10⁻¹³**。报告还包含正入射和普通斜入射测试、特征分解与边界求解消融实验及复现方法。
 
 ## 安装与测试
+
+核心求解器的 CUDA.jl 兼容范围为 `[5.11, 6.0)` 和 `[6.3, 7.0)`。根项目为[第三方对照测试](benchmarks/REPORT_EXTERNAL_RCWA.md)引入 RigorousCoupledWaveAnalysis 1.2.0，该版本要求 CUDA.jl 5，因此完整根环境目前使用 5.x。双版本回归固定测试 **5.11.3** 与 **6.3.1**，仅在 6.3.1 的临时项目中移除此对照依赖。默认特征求解器仍为 MKL（`:cpu`）。
+
+在有可用 NVIDIA GPU 的机器上运行以下命令。脚本为每个版本复制根 Project.toml 到独立临时目录并启动新进程，核对实际加载的版本和 cuBLAS 命名空间，测试自动选择、单点、TM、IPT、批量传播和二维网格。首次使用可能需要下载依赖。脚本不改写原项目或用户环境的依赖文件。
+
+```powershell
+julia --startup-file=no --project=. test/cuda_versions.jl
+```
+
+另见[两版本单点及网格性能对照](benchmarks/REPORT_CUDA_VERSIONS.md)。
 
 根环境使用 Julia 1.12 和支持 MKL 的 x86-64 平台，CUDA 路径另需支持 CUDA 的 NVIDIA GPU。在仓库根目录运行
 
@@ -14,6 +26,7 @@ julia --project=. test/ipt.jl
 julia --project=. test/propagation.jl
 julia --project=. test/tm.jl
 julia --project=. test/full_wrappers.jl
+julia --project=. test/single_point.jl
 julia --project=. test/namespaces.jl
 ```
 
@@ -71,7 +84,37 @@ Ript, Tipt = fast_rcwa_TE(params..., waves, angles, 40, 5; eigensolver=:ipt)
 
 波长、周期和深度使用相同长度单位，角度使用弧度。N 为傅里叶级次上限，Nc 为保留的中心级次上限，输出含 `2Nc+1` 个级次。扫描按波长和角度的下标配对，GPU 输出矩阵的每列对应一个点。
 
-四个后端共用[全阶入口](common/full_order.jl)。`rcwa_TE(args..., N; kwargs...)` 等价于 `fast_rcwa_TE(args..., N, N; kwargs...)`，TM 同理。参数类型、可用关键字及默认值由对应的快速入口决定。全阶 TE 选择 IPT 时仍需满足 `2 ≤ N ≤ 9`，不会自动降低阶数。
+选阶时先用 `Nc=N` 检查目标衍射级次随 `N` 是否收敛，再固定 `N` 评估减小 `Nc` 的速度收益和效率偏差。只需要少数输出级次时，网格接口可用 `orders` 筛选输出，保留全阶边界求解。见[阶数截断对精度和耗时的影响](benchmarks/REPORT_EXTERNAL_RCWA.md#阶数截断对精度和耗时的影响)。
+
+四个后端共用[全阶入口](common/full_order.jl)。`rcwa_TE(args..., N; kwargs...)` 等价于 `fast_rcwa_TE(args..., N, N; kwargs...)`，TM 同理。参数类型、可用关键字及默认值由对应的快速入口决定。全阶 TE 选择 GPU IPT 时仍需满足 `2 ≤ N ≤ 9`，不会自动降低阶数。
+
+### MKL 和 CUDA 单点选项
+
+单点特征求解默认仍使用 MKL。MKL 后端的 TE 可显式选择 CPU IPT，适用于只保留少数模态的计算。它会预对角化中心子块，再迭代求低阶模态。全阶、小矩阵、未收敛或未通过残差、正交性和低阶谱检查时使用 MKL 直接求解。回退会有额外开销。
+
+CUDA 单点 TE 和 TM 的 `boundary=:auto` 在 `Nc ≤ 15` 时复用二维扫描的共享内存边界内核。更高阶自动使用 cuBLAS。可用 `boundary=:cublas` 对照原路径，或在支持范围内指定 `:tiled`。此选项仅用于标量输入。详见[单点实测](benchmarks/REPORT_SINGLE_POINT.md)。
+
+```julia
+include("rcwa_MKL.jl")
+include("rcwa_CUDA.jl")
+a = (1., .37, .21, 1.65, 1.1, 1., 1.2, .71, .11)
+r, t = RCWA_MKL.fast_rcwa_TE(a..., 40, 5; eigensolver=:ipt)
+rg, tg = RCWA_CUDA.fast_rcwa_TE(Float32.(a)..., 40, 5; boundary=:auto)
+rm, tm = RCWA_CUDA.fast_rcwa_TM(Float32.(a)..., 40, 5; boundary=:tiled)
+```
+
+### CUDA 求解器和配对扫描
+
+CUDA 的单点、全阶、配对扫描和二维网格入口均可显式传入 `eigensolver=:auto`。省略时保持 `:cpu`（MKL）。底层 `te_scan_modes`、`tm_scan_modes` 及 `fast_rcwa_TE_scan`、`fast_rcwa_TM_scan` 对应使用 `backend=:auto`。
+
+| 条件（按顺序） | 自动选择 |
+|---|---|
+| TE 或 TM，N > 40 | MKL |
+| TE，2 ≤ N ≤ 40，且 Nc ≤ 3 | GPU IPT |
+| TE，N = 40，且 4 ≤ Nc ≤ 9 | GPU IPT |
+| 其他 TE 和 TM | GPU Jacobi |
+
+IPT 未通过验收的点仍由 GPU Jacobi 重算。自动策略根据级次选择，不在运行时测速。TM 默认仍为 `:li`。特征求解选项与单点边界选项 `boundary=:auto` 相互独立。见 [TE/TM 网格实测](benchmarks/REPORT_CUDA_AUTO_GRID.md)。
 
 特征求解默认使用 MKL（`:cpu`）。批量计算可设置 `workers` 并使用 Julia 多线程。TE 可选择 `eigensolver=:ipt` 或 `:jacobi`，TM 可选择 `:jacobi`，GPU Jacobi 支持 N ≤ 40。TM 默认使用 Li 逆规则（`factorization=:li`），可用 `:strict` 对照旧版离散，或用 `:direct_p` 比较直接乘积。
 
@@ -110,7 +153,7 @@ DR5, DT5 = rcwa_TE_grid(args...; fastopts...)
 DRtm5, DTtm5 = rcwa_TM_grid(args...; fastopts..., factorization=:li)
 ```
 
-Mac 上的 100×100 对照可运行 `julia --project=apple --threads=auto benchmarks/apple_grid.jl`。详见[基准说明](benchmarks/README.md)。
+Mac 上的 100×100 对照可运行 `julia --project=apple --threads=auto benchmarks/apple_grid.jl`。详见[基准说明](benchmarks/README.md)和 [PR #6 的 Apple 回归报告](benchmarks/REPORT_APPLE_PR6.md)。
 
 ## CPU 版 MKL 求解器
 

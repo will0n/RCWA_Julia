@@ -22,7 +22,7 @@ CUDA.allowscalar(false)
         end
         rhs = randn(rng,ComplexF32,n,1,3)
         lu_gpu = CuArray(A)
-        piv,info,_ = CUDA.CUBLAS.getrf_strided_batched!(lu_gpu,true)
+        piv,info,_ = RCWA_CUDA._cublas.getrf_strided_batched!(lu_gpu,true)
         for shared in (true,false)
             x = CuArray(rhs)
             bytes = shared ? n*sizeof(ComplexF32) : 0

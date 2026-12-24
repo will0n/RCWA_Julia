@@ -1,0 +1,37 @@
+blas = "LBTConfig([ILP64] mkl_rt.2.dll, [LP64] mkl_rt.2.dll)"
+gpu = "NVIDIA GeForce RTX 4070"
+cpu = "13th Gen Intel(R) Core(TM) i7-13700K"
+cuda = "5.11.3"
+blas_threads = 1
+timing = "Complete scalar calls; wall time including CUDA synchronization."
+warmups = 4
+julia = "1.12.5"
+repeats = 3
+samples = 15
+baseline = "43ef286"
+
+[sha256]
+"cuda/te_solver.jl" = "46b98560129718e290dbb649e15385218e377373dd9324f305469f8f7db39073"
+"cuda/grid_boundary.jl" = "5c457e7109a75963552d579f2aad0166ffd9779395ed43f23c18e4019a38a055"
+"cpu/grid.jl" = "7c3c72e8cd0a5a44e57d65a03e41d0e038df396ff8f186e2e8e5440b463aded5"
+"cpu/ipt.jl" = "b100734058cc9ee9fc714b01a778f25d6eb783b6748cc7a20c736731ce3a93aa"
+"cuda/cuda.jl" = "93aae4f4128ed559873eccc7a70c046bf4e2f6ed616c82fd8d738c135bd144fd"
+"common/full_order.jl" = "70e74e1a32c9815528495f28a7beb7b78053dcc4b0cfe77f79f5e7f72b17c2e1"
+"cuda/tm_solver.jl" = "6cc31a12a803803ddfb613e3b3a5f2a6d75cc176a8fec00d691632e1f7731fdf"
+"common/jacobi_kernel.jl" = "2b56db65e598be8d95d3b1a5dbcb24402a8cf8d35e115a83b1b69ba4635e12d3"
+"common/tm_geometry.jl" = "720a6297634f466cc9e6ea7fb98633ab70b89b67428cd476f23503e7a2b61afe"
+"common/device_grid.jl" = "750dc36ad6fd5e545a60982ea74a9f34e5db7d3aeb35aa046b2ec3a893e9a123"
+"cuda/ipt.jl" = "65558fc41a10ad118adffe214f359b4c4856f877c7f544d814857272121508d9"
+"benchmarks/single_point.jl" = "12100f86f6c0eb25ef124bed5a3d8824fade756a96778d8371abd38d36a744d8"
+"cpu/mkl.jl" = "a284b445ddc383087e14c42bb6f1b9980b432d0c59546af3a4e55fe2f415e78d"
+"cuda/batched_jacobi.jl" = "1953e2b8e29a681beb4c1e473457bfabfd9ac9aa767f01e777e8b5516fd8c50a"
+"cpu/modes.jl" = "8a6e45433343fa46ed846aa55694d921c5529a6cc841ffa9d2108da7713b7cf3"
+"cuda/propagation.jl" = "735e3f53a6280892563d0d7b9d158b0a1f127f66229a44eca0dce99ca1628569"
+"cpu/te_solver.jl" = "66bcf273f003979923601b882e53e58dd6d9c84931062fec5280942df278a89e"
+"common/cpu_scan.jl" = "095d67fa82c4a7a2b2eab72165b937b11e914980b3319162fa55bcba3f91ab3f"
+"common/ipt_kernel.jl" = "b2d5dfecf7e2085f5b9ae32298bdaee898e1ab077738e9ef0b75ce7ebd7a2c47"
+"cuda/toeplitz.jl" = "5e0628fe0bfae5cba92ed8e9bea9a38944197a5aacc403ac256e043ede178778"
+"cpu/tm_solver.jl" = "cb1c53d9337a8bc2f9edbf19b1391abe72304bd65138204585279f88078cd133"
+"cuda/eigen.jl" = "d7ebc298822f3df2e97aaa17fc7f9473705116f07ab9318bae5e7e0d0b705fff"
+"common/grid.jl" = "644db7ad23bba33e8a56a0aae1ca03b366cdbbd88edb82677ce7036da41d2e74"
+"common/compat.jl" = "63509baf54e0afc1b7f71ed3aee890fa0442cae270f3708c73eb5c397f1f768f"

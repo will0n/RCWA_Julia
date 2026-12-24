@@ -20,15 +20,16 @@ function _te_modes(solver, A, k, rows)
 end
 
 """
-    fast_rcwa_TE(..., N, Nc; eigensolver=:cpu, modes=nothing)
+    fast_rcwa_TE(..., N, Nc; eigensolver=:cpu, modes=nothing, boundary=:auto)
 
 Use `:ipt` for adaptive GPU IPT with checked GPU Jacobi fallback
 (`2 ≤ N ≤ 40`, `0 ≤ Nc ≤ min(9,N)`), `:jacobi` for compact GPU Jacobi,
 or pass a callable accepting (A, k, rows). Precomputed modes take priority.
+Scalar boundary options are :tiled (Nc ≤ 15), :cublas, or :auto.
 """
 function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float32,
     n1::Float32, n2::Float32, λ::Float32, θ::Float32, N::Integer, Nc::Integer;
-    eigensolver=:cpu, modes=nothing)
+    eigensolver=:cpu, modes=nothing, boundary=:auto)
 
     N,Nc = Int(N),Int(Nc)
     0 <= Nc <= N || throw(ArgumentError("expected 0 <= Nc <= N"))
@@ -43,16 +44,15 @@ function fast_rcwa_TE(p::Float32, f::Float32, d::Float32, nr::Float32, ng::Float
         Eps = [(nr^2-ng^2) * sinc(f*i) * f for i=1:(2*N)]
         E = cuda_toeplitz([[eps0];Eps],[[eps0];Eps])
         A = Diagonal(kx_2a) - E
-        _te_modes(eigensolver, A, M, (ind0-Nc):(ind0+Nc))
+        solver = _select_eigensolver(eigensolver,:TE,N,Nc)
+        _te_modes(solver, A, M, (ind0-Nc):(ind0+Nc))
     else
         length(modes[1]) == M && size(modes[2]) == (M,M) ||
             throw(DimensionMismatch("expected $M values and a $M by $M mode matrix"))
         modes
     end
-    # A single point uses the same device kernels and pivoted solve as a scan.
-    dr,dt = propagate_te_scan(p,f,d,nr,ng,n1,n2,[λ],[θ],N,Nc,
-                              reshape(qsqr,M,1),reshape(w,M,M,1))
-    return vec(dr),vec(dt)
+    return _propagate_single(p,d,n1,n2,λ,θ,N,Nc,reshape(qsqr,M,1),
+                             reshape(w,M,M,1),nothing,boundary)
 end
 
 function te_scan_matrix_kernel!(A,coeff,kx_squared)
@@ -90,6 +90,7 @@ end
 function te_scan_modes(A::CuArray{Float32,3},Nc::Integer;backend=:cpu,workers=1,restart_interval=16)
     n,_,batch = size(A)
     isodd(n) && 0 <= Nc <= (n-1)÷2 || throw(ArgumentError("invalid truncation"))
+    backend = _select_eigensolver(backend,:TE,(n-1)÷2,Nc)
     k,center = 2Nc+1,(n+1)÷2
     rows = (center-Nc):(center+Nc)
     if backend == :cpu

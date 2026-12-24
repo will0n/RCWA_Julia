@@ -1,5 +1,9 @@
 RCWA 性能验证
 
+## MKL 和 CUDA 单点计算
+
+[单点报告及复现步骤](REPORT_SINGLE_POINT.md)对比 v1.1.0 与 CPU IPT、CUDA 共享内存边界求解，包含斜入射和 Littrow 算例。
+
 ## Mac 周期与深度网格
 
 [Apple M4 Pro 实测、四后端比较和架构回归](REPORT_APPLE_GRID.md)包含快速截断、IPT 状态和旧版对照的复现命令。

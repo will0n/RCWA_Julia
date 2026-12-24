@@ -122,6 +122,54 @@ function _tiled_boundary!(dr,dt,info,W,EW,q,x,y1,y2,nc,offset,::Val{CAP}) where 
     return
 end
 
+# For a scalar call, keep the four modal factors in shared memory too.
+# Pass the wavelength and incidence by value and launch just one block.
+function _single_boundary!(dr,dt,info,W,EW,values,p,d,n1,n2,wave,angle,
+                           tm::Val{TM},cap::Val{CAP}) where {TM,CAP}
+    k = size(values,1)
+    stride = k*sizeof(ComplexF32)
+    q  = CuDynamicSharedArray(ComplexF32,(k,1),0)
+    x  = CuDynamicSharedArray(ComplexF32,(k,1),stride)
+    y1 = CuDynamicSharedArray(ComplexF32,(k,1),2stride)
+    y2 = CuDynamicSharedArray(ComplexF32,(k,1),3stride)
+    nc = CuStaticSharedArray(Float32,1)
+    i = threadIdx().x
+    @inbounds if i <= k
+        q[i],x[i],y1[i],y2[i] = _mode_factors(values[i],i-(k+1)÷2,
+                                              wave,p,d,angle,n1,n2,tm)
+        i == 1 && (nc[1] = TM ? cos(angle)/n1 : n1*cos(angle))
+    end
+    sync_threads()
+    _tiled_boundary!(dr,dt,info,W,EW,q,x,y1,y2,nc,0,cap)
+    return
+end
+
+function _propagate_single(p,d,n1,n2,wave,angle,N,Nc,values,vectors,ew,boundary)
+    boundary in (:auto,:tiled,:cublas) || throw(ArgumentError("unknown boundary solver $boundary"))
+    if boundary === :cublas || (boundary === :auto && Nc > 15)
+        r,t = _propagate_scan(p,d,n1,n2,[wave],[angle],N,Nc,values,vectors,ew)
+        return vec(r),vec(t)
+    end
+    Nc <= 15 || throw(ArgumentError("tiled boundary solver requires Nc ≤ 15"))
+    k = 2Int(Nc)+1
+    v,W = _te_device_array(values),_te_device_array(vectors)
+    tm = !isnothing(ew)
+    EW = tm ? _te_device_array(ew) : W
+    dr = CuVector{Float32}(undef,k)
+    dt = similar(dr)
+    info = CuVector{Int32}(undef,1)
+    cap = Val(k <= 11 ? 22 : k <= 19 ? 38 : 62)
+    threads = k <= 11 ? 64 : k <= 19 ? 128 : 320
+    bytes = 4k*sizeof(ComplexF32)
+    @cuda threads=threads blocks=1 shmem=bytes _single_boundary!(
+        dr,dt,info,W,EW,v,p,d,n1,n2,wave,angle,Val(tm),cap)
+    code = only(Array(info))
+    pol = tm ? "TM" : "TE"
+    code > 0 && error("singular $pol boundary matrix at point 1 (pivot $code)")
+    code < 0 && error("nonfinite $pol propagation at point 1 (info=$code)")
+    return dr,dt
+end
+
 function _tiled_grid(periods,depths,n1,n2,wave,angles,values,W,ew,orders,batch_size,
                      cap::Val{CAP}) where CAP
     np,nd,k = length(periods),length(depths),size(values,1)

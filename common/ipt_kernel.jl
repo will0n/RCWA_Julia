@@ -1,14 +1,18 @@
-# Iterative perturbation on a rotated central 5x5 block.
+# Iterative perturbation on a rotated central block.
 # One threadgroup per matrix. Rejected points require a full eigensolve.
 function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
-                     ::Val{N},::Val{K},scratch=nothing) where {N,K}
+                     ::Val{N},::Val{K},scratch=nothing, ::Val{L}=Val(0),
+                     ::Val{DETAIL}=Val(false)) where {N,K,L,DETAIL}
     p = _point()
     t, nt = Int(_lane()), Int(_width())
     R = size(vectors,1)
-    lo = (N-5)÷2 + 1
+    # L=0 retains the five-order path for Metal and legacy comparisons.
+    width = L == 0 ? 5 : L
+    active = K
+    lo = (N-width)÷2 + 1
     B = scratch === nothing ? _shared(Float32,(N,N)) : view(scratch,:,:,p)
     D = _shared(Float32,N)
-    Q = _shared(Float32,(5,5))
+    Q = _shared(Float32,(max(5,L),max(5,L)))
     T = _shared(Float32,(5,5))
     X = _shared(Float32,(N,K))
     Z = _shared(Float32,(N,K))
@@ -36,7 +40,33 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         end
         return
     end
-    if t == 1
+    if L > 0
+        mid = N÷2+1
+        @inbounds center = A[mid,mid,p]
+        tol = 8f0*eps(Float32)*max(1f0,abs(center))
+        @inbounds plus = abs(center-A[mid+1,mid+1,p]) <= tol
+        @inbounds minus = abs(center-A[mid-1,mid-1,p]) <= tol
+        paired = plus || minus
+        active = paired ? K : K-1
+        width = paired ? L : L-1
+        lo = (N-width)÷2 + 1 + Int(plus)
+        # Reuse B as input. Pad an odd central block with a decoupled
+        # last eigenvalue so both cases share one Jacobi specialization.
+        @inbounds for z in t:nt:L*L
+            i,j = (z-1)%L+1,(z-1)÷L+1
+            B[i,j] = i <= width && j <= width ? A[lo+i-1,lo+j-1,p] :
+                     (i==j ? floatmax(Float32) : 0f0)
+        end
+        _barrier()
+        info = _shared(Int32,2)
+        jacobi_kernel!(view(D,1:L),Q,info,view(B,1:L,1:L),Int32(1),
+                       1f-8,Int32(12),Val(L),Val(L))
+        _barrier()
+        if info[1] != 0
+            t == 1 && (status[p] = Int32(4))
+            return
+        end
+    elseif t == 1
         @inbounds for j in 1:5, i in 1:5
             T[i,j] = A[lo+i-1,lo+j-1,p]
             Q[i,j] = Float32(i==j)
@@ -72,18 +102,18 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
     # Form the orthogonally transformed matrix. Each thread owns its elements.
     for z in t:nt:N*N
         i,j = (z-1)%N+1,(z-1)÷N+1
-        ci,cj = lo <= i < lo+5, lo <= j < lo+5
+        ci,cj = lo <= i < lo+width, lo <= j < lo+width
         @inbounds if ci && cj
-            B[i,j] = i==j ? T[i-lo+1,j-lo+1] : 0f0
+            B[i,j] = i==j ? (L == 0 ? T[i-lo+1,j-lo+1] : D[i-lo+1]) : 0f0
         elseif ci
             x = 0f0
-            for h in 1:5
+            for h in 1:width
                 x += Q[h,i-lo+1]*A[lo+h-1,j,p]
             end
             B[i,j] = x
         elseif cj
             x = 0f0
-            for h in 1:5
+            for h in 1:width
                 x += A[i,lo+h-1,p]*Q[h,j-lo+1]
             end
             B[i,j] = x
@@ -113,20 +143,21 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         for j in 1:N
             rank += (D[j]<D[i] || (D[j]==D[i] && j<i))
         end
-        selected[i] = Int32(rank <= K)
-        if rank <= K
+        selected[i] = Int32(rank <= active)
+        if rank <= active
             anchor[rank] = Int32(i)
         end
     end
     _barrier()
-    @inbounds for z in t:nt:N*K
+    @inbounds for z in t:nt:N*active
         i,a = (z-1)%N+1,(z-1)÷N+1
         X[i,a] = Float32(i==anchor[a])
     end
     _barrier()
     # Multiplication by the off-diagonal part.
+    zero_den = false
     for pass in 0:iters
-        @inbounds for z in t:nt:N*K
+        @inbounds for z in t:nt:N*active
             i,a = (z-1)%N+1,(z-1)÷N+1
             v = 0f0
             for j in 1:N
@@ -136,20 +167,21 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         end
         _barrier()
         if pass < iters
-            @inbounds for z in t:nt:N*K
+            @inbounds for z in t:nt:N*active
                 i,a = (z-1)%N+1,(z-1)÷N+1
                 h = anchor[a]
                 if i == h
                     X[i,a] = 1f0
                 else
                     den = (D[h]-D[i])+Z[h,a]
+                    zero_den |= den == 0f0
                     X[i,a] = den == 0f0 ? Float32(NaN) : Z[i,a]/den
                 end
             end
             _barrier()
         end
     end
-    @inbounds for a in t:nt:K
+    @inbounds for a in t:nt:active
         l,r = 0f0,0f0
         for j in 1:N
             x = X[j,a]
@@ -161,24 +193,24 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
     end
     _barrier()
     # Rotate vectors back to the original basis through a separate buffer.
-    @inbounds for z in t:nt:N*K
+    @inbounds for z in t:nt:N*active
         i,a = (z-1)%N+1,(z-1)÷N+1
         x = X[i,a]
-        if lo <= i < lo+5
+        if lo <= i < lo+width
             x = 0f0
-            for j in 1:5
+            for j in 1:width
                 x += Q[i-lo+1,j]*X[lo+j-1,a]
             end
         end
         Z[i,a] = x*invn[a]
     end
     _barrier()
-    @inbounds for z in t:nt:N*K
+    @inbounds for z in t:nt:N*active
         i,a = (z-1)%N+1,(z-1)÷N+1
         X[i,a] = Z[i,a]
     end
     _barrier()
-    @inbounds for z in t:nt:N*K
+    @inbounds for z in t:nt:N*active
         i,a = (z-1)%N+1,(z-1)÷N+1
         ax = 0f0
         for j in 1:N
@@ -188,15 +220,15 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         Z[i,a] = d*d
     end
     _barrier()
-    @inbounds for a in t:nt:K
+    @inbounds for a in t:nt:active
         e = 0f0
         for i in 1:N
             e += Z[i,a]
         end
         err[a] = sqrt(e)
     end
-    @inbounds for z in t:nt:K*K
-        a,b = (z-1)%K+1,(z-1)÷K+1
+    @inbounds for z in t:nt:active*active
+        a,b = (z-1)%active+1,(z-1)÷active+1
         g = 0f0
         for i in 1:N
             g = muladd(X[i,a],X[i,b],g)
@@ -205,26 +237,27 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
         G[a,b] = g*g
     end
     _barrier()
-    bad = false
-    @inbounds for a in t:nt:K
-        bad |= !(isfinite(lam[a]) && isfinite(invn[a]) && err[a]<8f-5)
+    nonfinite = residual = overlap = gram = bound = false
+    @inbounds for a in t:nt:active
+        nonfinite |= !(isfinite(lam[a]) && isfinite(invn[a]) && isfinite(err[a]))
+        residual |= !(err[a]<8f-5)
         pos = 1
-        for b in 1:K
+        for b in 1:active
             pos += (lam[b]<lam[a] || (lam[b]==lam[a] && b<a))
             if a != b
-                bad |= !(abs(lam[b]-lam[a]) > err[a]+err[b]+2f-5)
+                overlap |= !(abs(lam[b]-lam[a]) > err[a]+err[b]+2f-5)
             end
         end
         dest[a] = Int32(pos)
     end
     if t == 1
         g = 0f0
-        @inbounds for b in 1:K, a in 1:K
+        @inbounds for b in 1:active, a in 1:active
             g += G[a,b]
         end
-        bad |= !(g < 4f-8)
+        gram |= !(g < 4f-8)
     end
-    # Interlacing and Gershgorin on the complement of the K anchors.
+    # Interlacing and Gershgorin on the complement of the active anchors.
     # Reject if the lower bound cannot exclude another lower eigenvalue.
     @inbounds for i in t:nt:N
         if selected[i] == 0
@@ -234,22 +267,40 @@ function ipt_kernel!(values,vectors,status,A,firstrow::Int32,iters::Int32,
                     edge -= abs(B[i,j])
                 end
             end
-            for a in 1:K
-                bad |= !(lam[a]+err[a]+1f-4 < edge)
+            for a in 1:active
+                bound |= !(lam[a]+err[a]+1f-4 < edge)
             end
         end
     end
-    rejected = _any_lane(bad)
+    # Report the first failed check in a fixed priority order.
+    reason = if !DETAIL
+        _any_lane(nonfinite | residual | overlap | gram | bound) ? 1 : 0
+    elseif _any_lane(zero_den)
+        10
+    elseif _any_lane(nonfinite)
+        5
+    elseif _any_lane(residual)
+        6
+    elseif _any_lane(overlap)
+        7
+    elseif _any_lane(gram)
+        8
+    elseif _any_lane(bound)
+        9
+    else
+        0
+    end
+    rejected = reason != 0
     if t == 1
-        @inbounds status[p] = rejected ? Int32(1) : Int32(0)
+        @inbounds status[p] = Int32(reason)
     end
     if !rejected
-        @inbounds for a in t:nt:K
+        @inbounds for a in t:nt:active
             if dest[a] <= size(values,1)
                 values[dest[a],p] = lam[a]
             end
         end
-        @inbounds for z in t:nt:R*K
+        @inbounds for z in t:nt:R*active
             i,a = (z-1)%R+1,(z-1)÷R+1
             if dest[a] <= size(values,1)
                 vectors[i,dest[a],p] = X[Int(firstrow)+i-1,a]
