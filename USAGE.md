@@ -1,6 +1,6 @@
 # RCWA_Julia 函数使用指南
 
-[项目首页](README.md) · [加载后端](#加载后端与命名空间) · [单点与配对扫描](#单点与配对扫描) · [周期与深度网格](#周期与深度网格) · [MKL](#cpu-版-mkl-求解器) · [AppleAccelerate 与 Metal](#apple-独立环境) · [安装与测试](#安装与测试)
+[项目首页](README.md) · [加载后端](#加载后端与命名空间) · [独立求模](#独立求模) · [单点与配对扫描](#单点与配对扫描) · [周期与深度网格](#周期与深度网格) · [MKL](#cpu-版-mkl-求解器) · [AppleAccelerate 与 Metal](#apple-独立环境) · [安装与测试](#安装与测试)
 
 从仓库根目录启动 Julia，先按[快速开始](README.md#快速开始)初始化对应环境。下文的文件路径均相对于仓库根目录。
 
@@ -14,7 +14,7 @@
 | 单点截断 | `fast_rcwa_TE(p,f,d,nr,ng,n1,n2,λ,θ,N,Nc)` | 两个长度为 `2Nc+1` 的向量 |
 | 波长与角度逐点配对 | `fast_rcwa_TE(p,f,d,nr,ng,n1,n2,waves,angles,N,Nc)` | 两个矩阵，每列对应一对波长与角度。支持 CUDA、AppleAccelerate 和 Metal |
 | 周期和深度的所有组合 | `rcwa_TE_grid(periods,depths,f,nr,ng,n1,n2,λ,N; kwargs...)` | 两个三维数组，轴依次为周期、深度、输出级次 |
-| 单独计算模态 | `modes_TE(p,f,nr,ng,n1,n2,λ,θ,lo,hi)` | CPU 后端返回传播常数和模态矩阵 |
+| 单独计算模态 | `modes_TE(p,f,nr,ng,n1,n2,λ,θ,lo,hi; nmodes=k)` | 返回传播常数 q 和完整傅里叶行的模态矩阵 W |
 
 `p`、`d`、`λ` 分别是周期、深度和真空波长，使用同一长度单位。`f` 为脊的填充率，`nr` 和 `ng` 为脊、槽折射率，`n1` 和 `n2` 为入射侧、出射侧折射率。`θ` 使用弧度。效率以比例返回，乘以 100 可转为百分数。
 
@@ -41,6 +41,62 @@ rg, tg = RCWA_CUDA.fast_rcwa_TM(Float32.(args)..., 40, 5; eigensolver=:jacobi)
 旧式 `include` 后可以继续直接调用。重复加载同一入口会复用现有模块。已存在的名字保持原绑定，同名函数由最先加载的后端提供。多后端代码建议始终写模块前缀。若希望完全不引入无前缀函数，直接加载表中“主要实现”列的模块文件，如 `include("cuda/cuda.jl")`，随后用 `RCWA_CUDA.rcwa_TE(...)`。
 
 `cpu/` 存放 CPU 标量求解、模态和网格，`cuda/` 存放 TE、TM、传播、Jacobi 与 IPT，`apple/` 存放 Apple 专用实现。`common/` 存放全阶入口、几何、网格与共享内核。`experimental/` 只保留可选实验求解器和旧路径兼容入口。见[重构前后验证](benchmarks/REPORT_LAYOUT.md)。
+
+## 独立求模
+
+用 `modes_TE` 或 `modes_TM` 分析光栅层本身。无需输入深度。为兼容旧调用保留出射侧折射率 `n2`，它不参与层内求模。以下例子使用 MKL 和 CUDA，物理参数在同一次调用中需保持相同浮点类型。
+
+```julia
+include("rcwa_MKL.jl")
+include("rcwa_CUDA.jl")
+p, λ = 600.0, 632.8
+a = (p, 0.5, 1.457, 1.0, 1.0, 1.457, λ, asin(λ/(2p)))
+q, W = RCWA_MKL.modes_TE(a..., -40, 40)  # 旧调用保留全部 81 列
+qt, V = RCWA_MKL.modes_TE(a..., -40, 40; nmodes=7, eigensolver=:ipt)
+qm, U = RCWA_MKL.modes_TM(a..., -40, 40; nmodes=7, factorization=:li)
+ag = Float32.(a)
+qg, Wg = RCWA_CUDA.modes_TE(ag..., -40, 40; nmodes=7, eigensolver=:auto)
+qh, Wh = RCWA_CUDA.modes_TM(ag..., -40, 40; nmodes=7, eigensolver=:jacobi)
+@assert size(Wg) == size(Wh) == (81,7)
+first_mode = Array(Wg)[:,1]  # 整批下载后再用 CPU 索引
+```
+
+**如何读结果**　`lo:hi` 是实际傅里叶级次范围，可不对称。设 `m=hi-lo+1`，默认 `nmodes=m`，可选任意整数 `1 ≤ k ≤ m`。按算子特征值 μ 从小到大取前 k 个，`q[j]=sqrt(complex(-μ[j]))`，`W[i,j]` 对应第 j 个模态在级次 `lo+i-1` 上的系数。列的符号不唯一，简并模态应比较子空间。
+
+**归一化**　TE 列满足欧氏单位范数。TM 列满足 `v'Pv=1`，P 为逆介电常数卷积矩阵。Li 模态按 P 正交，`:strict`、`:direct_p` 的不同列按介电常数卷积矩阵 E 的逆正交。检查原始本征方程时使用 `A*W + W*Diagonal(q.^2)`。
+
+| 独立求模 | 默认与可选求解器 | 返回位置 |
+|---|---|---|
+| MKL | `:cpu` 和 `:auto` 均走 MKL。TE 可选 CPU `:ipt`，未通过验收回退 MKL | CPU |
+| CUDA | 默认 `:cpu`，可选 `:auto`、`:jacobi`，TE 另有 `:ipt` | 两个结果都是 CuArray，含 CPU 求模路径 |
+| AppleAccelerate、Metal | 共用 CPU 模态实现。独立 TM 历史默认值为 `:strict`，跨平台对照请显式传 `:li` | CPU |
+
+MKL 和 CUDA 独立 TM 默认 `:li`，也接受 `:strict`、`:direct_p`。CUDA 在主机用 Float64 组装算子，默认用 MKL 求模再上传，输出与输入精度一致。显式 GPU 求模要求 Float32 且 m≤81。Jacobi 支持任意 k，求全谱后选列。IPT 要求 m 为 5 至 81 的奇数，k 为不超过 19 的奇数，拒绝时回退 GPU Jacobi。`:auto` 对 Float64 或 m>81 选择 MKL，对其余偶数 m 或偶数 k 选择 Jacobi，奇数时按下文 CUDA 策略取等效 `N=(m-1)÷2`、`Nc=(k-1)÷2`。详见[独立模态基准](benchmarks/REPORT_STANDALONE_MODES.md)。
+
+### 扫描模态与结果复用
+
+`nmodes` 只减少列数。快速衍射入口的 `Nc` 还会裁剪傅里叶行。独立求模返回的 `(q,W)` 不能直接传给 `fast_rcwa_TE(...; modes=...)`。后者需要算子特征值和匹配的中心行。以下示例在固定波长、角度、周期和材料时复用模态，只改变深度。
+
+```julia
+include("rcwa_CUDA.jl")
+p,f,nr,ng,n1,n2 = 600f0,.5f0,1.457f0,1f0,1f0,1.457f0
+waves,angles = Float32[630,632.8],Float32[.1,.2]
+A = RCWA_CUDA.te_scan_matrices(p,f,nr,ng,n1,waves,angles,40)
+μ,V = RCWA_CUDA.te_scan_modes(A,3; backend=:auto)
+for d in (300f0,500f0)
+    R,T = RCWA_CUDA.fast_rcwa_TE(p,f,d,nr,ng,n1,n2,waves,angles,40,3; modes=(μ,V))
+end
+μtm,Wtm,EW = RCWA_CUDA.tm_scan_modes(p,f,nr,ng,n1,waves,angles,40,3;
+                                    backend=:jacobi, factorization=:li)
+```
+
+这里 μ 的尺寸为 7×2，V、Wtm 和 EW 为 7×7×2。EW 用于构造 TM 的第二个场分量。多个周期和深度的组合优先使用下文网格入口。低层接口和 IPT 回退统计见 [CUDA 说明](cuda/README.md)。
+
+### 模态系数相关与辅助函数
+
+MKL、AppleAccelerate 和 Metal 模块导出的 `xcorr_centered(x,y,lo,hi)` 计算零填充互相关，返回滞后量 `lo:hi` 对应的值。两个输入必须是长度均为 `hi-lo+1` 的同类型 CPU 向量。例如对上面的 `W` 调用 `RCWA_MKL.xcorr_centered(W[:,1],W[:,2],-40,40)`。设备数据请先用 `Array` 下载。互相关没有 TM 的 P 权重，不能用它直接判断 TM 正交性。
+
+若已有配对扫描的 μ 和 V，可用 `RCWA_CUDA.propagate_te_scan(p,f,d,nr,ng,n1,n2,waves,angles,40,3,μ,V)` 跳过求模。只有深度变化时才直接复用本例数据。低层 `fast_rcwa_TE_scan`、`fast_rcwa_TM_scan` 采用和配对入口相同的位置参数，求解器关键字为 `backend`。
 
 ## 单点与配对扫描
 
@@ -227,6 +283,9 @@ julia --project=. test/propagation.jl
 julia --project=. test/tm.jl
 julia --project=. test/full_wrappers.jl
 julia --project=. test/single_point.jl
+julia --project=. test/standalone_modes.jl
+julia --project=. test/cuda_auto.jl
+julia --project=. test/cuda_grid_boundary.jl
 julia --project=. test/namespaces.jl
 ```
 
@@ -234,7 +293,7 @@ julia --project=. test/namespaces.jl
 
 ## 历史脚本与报告
 
-原 `master` 分支的 Float64 CUDA 脚本原样保存在 [legacy/rcwa_CUDA.jl](legacy/rcwa_CUDA.jl)。旧版 CUDA 调用若依赖 Float64 签名或 `modes_TE`，请使用该版本。
+原 `master` 分支的 Float64 CUDA 脚本保存在 [legacy/rcwa_CUDA.jl](legacy/rcwa_CUDA.jl)。该脚本的 TE 模态按 `abs(q)*norm(v)=1` 缩放。新 CUDA 独立求模采用与 MKL 一致的单位范数。需要复现旧缩放或旧 Float64 衍射入口时使用历史脚本。
 
 性能与精度数据见 [TM 报告](benchmarks/REPORT_TM.md)、[TE 扫描报告](benchmarks/REPORT_SCAN_EIGEN.md)、[IPT 报告](benchmarks/REPORT_IPT.md)和[传播报告](benchmarks/REPORT_PROPAGATION.md)。历史测量对应报告记录的版本与默认设置。
 
