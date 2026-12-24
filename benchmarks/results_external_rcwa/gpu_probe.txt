@@ -1,0 +1,8 @@
+(15, false, RigorousCoupledWaveAnalysis.ETM.etm_reftra, (0.028710784928287426, 0.9712892150717003), 2066.3319)
+(15, false, RigorousCoupledWaveAnalysis.SRCWA.srcwa_reftra, (0.028710784928287575, 0.9712892150717003), 685.3006)
+(15, true, RigorousCoupledWaveAnalysis.ETM.etm_reftra, (0.023687969579207734, 0.9763120304208017), 2035.5322)
+(15, true, RigorousCoupledWaveAnalysis.SRCWA.srcwa_reftra, (0.023687969579207834, 0.9763120304208038), 708.5052)
+(40, false, RigorousCoupledWaveAnalysis.ETM.etm_reftra, (0.028710643445622377, 0.9712893565545108), 13898.820300000001)
+(40, false, RigorousCoupledWaveAnalysis.SRCWA.srcwa_reftra, (0.02871064344562274, 0.9712893565545102), 4469.5857)
+(40, true, RigorousCoupledWaveAnalysis.ETM.etm_reftra, (0.023825815014007486, 0.9761741849860033), 13825.0838)
+(40, true, RigorousCoupledWaveAnalysis.SRCWA.srcwa_reftra, (0.023825815014007466, 0.9761741849860035), 4417.765)
