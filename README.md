@@ -4,6 +4,16 @@
 
 ## 安装与测试
 
+CUDA.jl 兼容范围为 `[5.11, 6.0)` 和 `[6.3, 7.0)`。双版本回归固定测试 **5.11.3** 与 **6.3.1**。默认特征求解器仍为 MKL（`:cpu`）。已有 Manifest 锁定的版本不会因兼容范围放宽而自动升级。
+
+在有可用 NVIDIA GPU 的机器上运行以下命令。脚本为每个版本复制根 Project.toml 到独立临时目录并启动新进程，核对实际加载的版本和 cuBLAS 命名空间，测试自动选择、单点、TM、IPT、批量传播和二维网格。首次使用可能需要下载依赖。脚本不改写原项目或用户环境的依赖文件。
+
+```powershell
+julia --startup-file=no --project=. test/cuda_versions.jl
+```
+
+另见[两版本单点及网格性能对照](benchmarks/REPORT_CUDA_VERSIONS.md)。
+
 根环境使用 Julia 1.12 和支持 MKL 的 x86-64 平台，CUDA 路径另需支持 CUDA 的 NVIDIA GPU。在仓库根目录运行
 
 ```powershell
@@ -14,6 +24,7 @@ julia --project=. test/ipt.jl
 julia --project=. test/propagation.jl
 julia --project=. test/tm.jl
 julia --project=. test/full_wrappers.jl
+julia --project=. test/single_point.jl
 julia --project=. test/namespaces.jl
 ```
 
@@ -71,7 +82,35 @@ Ript, Tipt = fast_rcwa_TE(params..., waves, angles, 40, 5; eigensolver=:ipt)
 
 波长、周期和深度使用相同长度单位，角度使用弧度。N 为傅里叶级次上限，Nc 为保留的中心级次上限，输出含 `2Nc+1` 个级次。扫描按波长和角度的下标配对，GPU 输出矩阵的每列对应一个点。
 
-四个后端共用[全阶入口](common/full_order.jl)。`rcwa_TE(args..., N; kwargs...)` 等价于 `fast_rcwa_TE(args..., N, N; kwargs...)`，TM 同理。参数类型、可用关键字及默认值由对应的快速入口决定。全阶 TE 选择 IPT 时仍需满足 `2 ≤ N ≤ 9`，不会自动降低阶数。
+四个后端共用[全阶入口](common/full_order.jl)。`rcwa_TE(args..., N; kwargs...)` 等价于 `fast_rcwa_TE(args..., N, N; kwargs...)`，TM 同理。参数类型、可用关键字及默认值由对应的快速入口决定。全阶 TE 选择 GPU IPT 时仍需满足 `2 ≤ N ≤ 9`，不会自动降低阶数。
+
+### MKL 和 CUDA 单点选项
+
+单点特征求解默认仍使用 MKL。MKL 后端的 TE 可显式选择 CPU IPT，适用于只保留少数模态的计算。它会预对角化中心子块，再迭代求低阶模态。全阶、小矩阵、未收敛或未通过残差、正交性和低阶谱检查时使用 MKL 直接求解。回退会有额外开销。
+
+CUDA 单点 TE 和 TM 的 `boundary=:auto` 在 `Nc ≤ 15` 时复用二维扫描的共享内存边界内核。更高阶自动使用 cuBLAS。可用 `boundary=:cublas` 对照原路径，或在支持范围内指定 `:tiled`。此选项仅用于标量输入。详见[单点实测](benchmarks/REPORT_SINGLE_POINT.md)。
+
+```julia
+include("rcwa_MKL.jl")
+include("rcwa_CUDA.jl")
+a = (1., .37, .21, 1.65, 1.1, 1., 1.2, .71, .11)
+r, t = RCWA_MKL.fast_rcwa_TE(a..., 40, 5; eigensolver=:ipt)
+rg, tg = RCWA_CUDA.fast_rcwa_TE(Float32.(a)..., 40, 5; boundary=:auto)
+rm, tm = RCWA_CUDA.fast_rcwa_TM(Float32.(a)..., 40, 5; boundary=:tiled)
+```
+
+### CUDA 求解器和配对扫描
+
+CUDA 的单点、全阶、配对扫描和二维网格入口均可显式传入 `eigensolver=:auto`。省略时保持 `:cpu`（MKL）。底层 `te_scan_modes`、`tm_scan_modes` 及 `fast_rcwa_TE_scan`、`fast_rcwa_TM_scan` 对应使用 `backend=:auto`。
+
+| 条件（按顺序） | 自动选择 |
+|---|---|
+| TE 或 TM，N > 40 | MKL |
+| TE，2 ≤ N ≤ 40，且 Nc ≤ 3 | GPU IPT |
+| TE，N = 40，且 4 ≤ Nc ≤ 9 | GPU IPT |
+| 其他 TE 和 TM | GPU Jacobi |
+
+IPT 未通过验收的点仍由 GPU Jacobi 重算。自动策略根据级次选择，不在运行时测速。TM 默认仍为 `:li`。特征求解选项与单点边界选项 `boundary=:auto` 相互独立。见 [TE/TM 网格实测](benchmarks/REPORT_CUDA_AUTO_GRID.md)。
 
 特征求解默认使用 MKL（`:cpu`）。批量计算可设置 `workers` 并使用 Julia 多线程。TE 可选择 `eigensolver=:ipt` 或 `:jacobi`，TM 可选择 `:jacobi`，GPU Jacobi 支持 N ≤ 40。TM 默认使用 Li 逆规则（`factorization=:li`），可用 `:strict` 对照旧版离散，或用 `:direct_p` 比较直接乘积。
 

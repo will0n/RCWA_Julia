@@ -1,13 +1,36 @@
 # RCWA eigensolvers and batched propagation
 
+The CUDA backend supports CUDA.jl 5.11.x and later 5.x releases, and
+6.3.x and later 6.x releases. The internal `_cublas` binding selects
+`CUDA.cuBLAS` when available and falls back to `CUDA.CUBLAS` on 5.x.
+Run `julia --startup-file=no --project=. test/cuda_versions.jl` from the
+repository root on a GPU host to check 5.11.3 and 6.3.1 in separate processes.
+
+## Opt-in automatic eigensolver
+
+Use `eigensolver=:auto` on scalar, paired or grid calls, or `backend=:auto`
+on scan and mode helpers. The default remains `:cpu` (MKL). Above N=40
+both polarizations use MKL. Through N=40 TM uses GPU Jacobi. TE uses IPT
+for N≥2 and Nc≤3, and also for N=40 with Nc=4…9. Remaining TE cases use
+Jacobi. Rejected IPT points still fall back to GPU Jacobi. Explicit choices,
+TE callbacks and supplied modes keep their existing behaviour. Selection
+is independent of the scalar boundary solver and TM factorization.
+See [the TE/TM grid comparison](../benchmarks/REPORT_CUDA_AUTO_GRID.md).
+
 ## Period–depth boundary solver
 
 For `5 ≤ Nc ≤ 15`, `rcwa_TE_grid` and `rcwa_TM_grid` automatically use
 [a fused shared-memory kernel](grid_boundary.jl). Each block solves one
 augmented system with warp pivoting and tiled elimination. Scratch arrays
-are reused within the call and status is checked once per grid. Other sizes,
-scalar calls and paired scans retain the cuBLAS path. No new keyword is needed.
+are reused within the call and status is checked once per grid. Other grid
+sizes and paired scans retain the cuBLAS path.
 See [RTX 4070 results and reproduction steps](../benchmarks/REPORT_CUDA_GRID.md).
+
+Scalar TE and TM calls default to `boundary=:auto`. For `0 ≤ Nc ≤ 15`
+one block computes the modal factors, solves the system using the same
+shared-memory kernel and returns device vectors. Larger systems use cuBLAS.
+Use `boundary=:cublas` to force the previous path or `boundary=:tiled`
+to require the shared-memory solver. See [single-point benchmarks](../benchmarks/REPORT_SINGLE_POINT.md).
 
 ## TM modes and reciprocal permittivity
 
@@ -81,8 +104,14 @@ Supply finite, real symmetric Float32 matrices. The supported orders are
 and any nonempty contiguous range of eigenvector rows. For a single matrix
 use `SmallTEEigen.ipt(A_gpu, k, rows)`. Set `maxiter=0` to force Jacobi.
 
-Each block first diagonalizes the central 5×5 block by Jacobi rotations,
-including the corresponding change of basis for couplings to other rows.
+Each CUDA block checks the central diagonal and its two neighbours. At
+first-order Littrow incidence it adds a partner and rotates an even block
+around order +½ or −½. Other points use an odd block around zero. For
+`c=max(7,k)<n`, the even width is `min(n-1,c+5,20)` and the odd width is
+one less. Small matrices (n ≤ 7), full spectra and `adaptive=false` keep
+the original 5×5 rotation. The rotation includes the couplings to other rows.
+For N=40 and Nc=3 at positive Littrow, orders −5 through +6 are rotated
+and eight candidates are tested for seven outputs.
 It selects the smallest diagonal entries as anchors. The solver uses at
 least seven candidates when available to separate the lowest modes from
 nearby harmonics in the spectral check. Only the requested k are returned.
@@ -103,7 +132,23 @@ or failed Jacobi raises an exception. Flags are 0 for IPT and 1 for Jacobi.
 
 Run `julia test/ipt.jl` and `julia --threads=16 benchmarks/ipt.jl`.
 The benchmark supports a short `--quick` run in a temporary directory.
-See [measurements and limitations](../benchmarks/REPORT_IPT.md).
+See [original measurements](../benchmarks/REPORT_IPT.md) and the
+[adaptive Littrow benchmark](../benchmarks/REPORT_CUDA_LITTROW_IPT.md).
+
+For diagnostics, append a per-point reason and a count per observed reason.
+This uses the existing status transfer. Each rejected point contributes
+once, with the first failing check in the order shown below.
+
+```julia
+values, W, flags, stats = SmallTEEigen.ipt_batch(A, 11, 36:46;
+    return_status=true, return_stats=true)
+@show stats.counts stats.reasons
+```
+
+`:accepted` denotes success and `:disabled` a forced fallback. The checks
+are `:preconditioner`, `:zero_denominator`, `:nonfinite`, `:residual`,
+`:separation`, `:orthogonality` and `:spectral_bound`. Invalid input or
+failed Jacobi still throws. The same keywords work with `ipt`.
 
 ## Direct Jacobi
 

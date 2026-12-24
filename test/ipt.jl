@@ -93,7 +93,17 @@ end
     C = Array(A)
     for k in (3,11,19)
         l,w,flags = IPT.ipt_batch(A,k,1:81;return_status=true)
-        @test flags == [0,1,0,1]
+        @test flags[1] == flags[3] == 0
+        # Preserve coverage of mixed acceptance and multi-launch fallback
+        # even when the new rotation accepts all four points.
+        old_l,old_w,old_flags,stats = IPT.ipt_batch(A,k,1:81;
+            adaptive=false,return_status=true,return_stats=true)
+        @test old_flags == [0,1,0,1]
+        @test stats.counts[:accepted] == 2
+        @test sum(values(stats.counts)) == 4
+        for p in (2,4)
+            ipt_check(C[:,:,p],old_l[:,p],old_w[:,:,p],1:81;full=true)
+        end
         @test l isa CuArray{Float32,2}
         @test w isa CuArray{Float32,3}
         for p in eachindex(waves)
@@ -149,4 +159,23 @@ end
     r2,t2 = fast_rcwa_TE(args...,Nc;modes=saved[])
     @test Array(r1) ≈ Array(r2) atol=2e-6
     @test Array(t1) ≈ Array(t2) atol=2e-6
+end
+
+@testset "CUDA adaptive Littrow pairs and rejection diagnostics" begin
+    w,p = 632.8f0,600f0
+    a = asin(0.5f0*w/p)
+    A = te_scan_matrices(p,.5f0,1.457f0,1f0,1f0,fill(w,3),Float32[a,-a,0],40)
+    C = Array(A)
+    l,V,s,stats = IPT.ipt_batch(A,7,1:81;return_status=true,return_stats=true)
+    @test s == zeros(Int32,3)
+    @test stats.counts == Dict(:accepted=>3)
+    for j in 1:3
+        ipt_check(C[:,:,j],l[:,j],V[:,:,j],1:81;full=true)
+    end
+    _,_,forced = IPT.ipt_batch(A,7,38:44;maxiter=0,return_stats=true)
+    @test forced.counts == Dict(:disabled=>3)
+    _,_,flags,old = IPT.ipt(A[:,:,1],7,38:44;adaptive=false,return_status=true,return_stats=true)
+    @test flags == [1]
+    @test only(old.reasons) in (:zero_denominator,:nonfinite)
+    @test Array(A) == C
 end

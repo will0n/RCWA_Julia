@@ -12,6 +12,16 @@ end
 @inline _modal_index(point,W,::Nothing) = point
 @inline _modal_index(point,W,offset::Int) = (offset+point-1)%size(W,3)+1
 
+@inline function _mode_factors(value,order,lam,period,depth,theta,n1,n2,::Val{TM}) where TM
+    kx = muladd(-Float32(order),lam/period,n1*sin(theta))
+    kx2 = kx*kx
+    qi = sqrt(ComplexF32(value))
+    xi = exp(-(2f0*Float32(pi)/lam)*depth*qi)
+    a1 = sqrt_m(n1*n1-kx2)
+    a2 = sqrt_m(n2*n2-kx2)
+    return qi,xi,TM ? a1/(n1*n1) : a1,TM ? a2/(n2*n2) : a2
+end
+
 function te_factors_kernel!(q,x,y1,y2,nc,values,waves,angles,
                             p,d,n1::Float32,n2::Float32,::Val{TM},offset) where {TM}
     z = (Int(blockIdx().x)-1)*Int(blockDim().x)+Int(threadIdx().x)
@@ -28,15 +38,8 @@ function te_factors_kernel!(q,x,y1,y2,nc,values,waves,angles,
             end
             theta = angles[mode]
             order = i-(k+1)÷2
-            kx = muladd(-Float32(order),lam/period,n1*sin(theta))
-            kx2 = kx*kx
-            qi = sqrt(ComplexF32(values[i,mode]))
-            q[i,point] = qi
-            x[i,point] = exp(-(2f0*Float32(pi)/lam)*depth*qi)
-            a1 = sqrt_m(n1*n1-kx2)
-            a2 = sqrt_m(n2*n2-kx2)
-            y1[i,point] = TM ? a1/(n1*n1) : a1
-            y2[i,point] = TM ? a2/(n2*n2) : a2
+            q[i,point],x[i,point],y1[i,point],y2[i,point] =
+                _mode_factors(values[i,mode],order,lam,period,depth,theta,n1,n2,Val(TM))
             if i == 1
                 nc[point] = TM ? cos(theta)/n1 : n1*cos(theta)
             end
@@ -216,7 +219,7 @@ function _cuda_propagate(p,d,n1,n2,waves,theta,k,batch,l,W,EW,tm,offset)
 
     # One pivoted factorization per system. Use a dedicated single-RHS kernel
     # for the solves (cuBLAS getrsBatched faults on some larger Windows cases).
-    pivots,info,_ = CUDA.CUBLAS.getrf_strided_batched!(AA,true)
+    pivots,info,_ = _cublas.getrf_strided_batched!(AA,true)
     shared = 2k*sizeof(ComplexF32) <= 32*1024
     bytes = shared ? 2k*sizeof(ComplexF32) : 0
     solve_threads = min(128,32*cld(2k,32))

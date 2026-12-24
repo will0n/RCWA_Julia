@@ -10,6 +10,7 @@ const _TM_MODE_DEFAULT = :li
 include("../common/tm_geometry.jl")
 include("modes.jl")
 include("te_solver.jl")
+include("ipt.jl")
 include("tm_solver.jl")
 include("grid.jl")
 include("../common/full_order.jl")

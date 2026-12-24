@@ -1,0 +1,5 @@
+cuda_version=6.3.1
+julia_version=1.12.5
+gpu=NVIDIA GeForce RTX 4070
+bin_file=cuda_6_3_1.bin
+bin_sha256=8226f147ed74bab9b80501c1d2e0fb114ae82c5e957556f320f49e6ce35d3ebf
