@@ -153,7 +153,7 @@ DR5, DT5 = rcwa_TE_grid(args...; fastopts...)
 DRtm5, DTtm5 = rcwa_TM_grid(args...; fastopts..., factorization=:li)
 ```
 
-Mac 上的 100×100 对照可运行 `julia --project=apple --threads=auto benchmarks/apple_grid.jl`。详见[基准说明](benchmarks/README.md)。
+Mac 上的 100×100 对照可运行 `julia --project=apple --threads=auto benchmarks/apple_grid.jl`。详见[基准说明](benchmarks/README.md)和 [PR #6 的 Apple 回归报告](benchmarks/REPORT_APPLE_PR6.md)。
 
 ## CPU 版 MKL 求解器
 

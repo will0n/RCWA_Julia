@@ -1,0 +1,60 @@
+[appl]
+Test Summary:            | Pass  Total  Time
+CPU single-layer solvers |  296    296  6.3s
+Test Summary:             | Pass  Total  Time
+CPU modes and correlation |  204    204  2.5s
+Test Summary:                             | Pass  Total  Time
+CPU order bounds and factorization errors |   23     23  0.1s
+Test Summary:                           | Pass  Total  Time
+Paired Apple scans with shared geometry |  254    254  0.6s
+Test Summary:                              | Pass  Total  Time
+Float32 low-mode accuracy and conditioning |   16     16  0.3s
+[metal]
+Test Summary:               | Pass  Total  Time
+Metal scalar and full order |   85     85  5.4s
+Test Summary:                               | Pass  Total  Time
+Paired scans, device solvers and truncation |  193    193  2.2s
+Test Summary:                      | Pass  Total  Time
+Cached modes, callbacks and errors |   18     18  0.5s
+Test Summary:                             | Pass  Total  Time
+Cutoff, nonfinite input and large batches |   28     28  0.5s
+Test Summary:                       | Pass  Total  Time
+Metal grid pivoting and batch reuse |  701    701  2.7s
+[grid]
+Test Summary:                                 | Pass  Total  Time
+Period/depth grids against Float64 references |  612    612  1.8s
+Test Summary:                                 | Pass  Total  Time
+Period/depth grids against Float64 references |  611    611  5.0s
+Test Summary:                                | Pass  Total  Time
+Grid GPU eigensolvers and incomplete batches |   20     20  0.6s
+[namespaces]
+Test Summary:                              | Pass  Total   Time
+Backend namespaces and legacy entry points |   38     38  11.0s
+[full_wrappers]
+Test Summary:       | Pass  Total  Time
+Full-order wrappers |   30     30  5.5s
+Test Summary:                     | Pass  Total  Time
+Device solver and mode forwarding |    6      6  0.4s
+[dynamic_loading]
+Test Summary:                            | Pass  Total  Time
+TM loading in a dynamic benchmark module |    3      3  0.8s
+[confirmbench]
+Test Summary:                   | Pass  Total  Time
+Apple solver scope and defaults |    8      8  0.9s
+[quick]
+TE full cpu_grid vs cpu_scalar DR=1.8735013540549517e-16 DT=8.881784197001252e-16
+TE sample grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TE sample grid_jacobi vs metal_scalar DR=1.0700896382331848e-6 DT=1.77919864654541e-5
+TE full metal_scalar vs cpu_scalar DR=1.099721409341184e-6 DT=1.791217874524964e-5
+TE full metal_grid_cpu vs cpu_scalar DR=1.099721409341184e-6 DT=1.791217874524964e-5
+TE full grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TE full metal_grid_jacobi vs cpu_scalar DR=8.051845000467406e-8 DT=6.325806922724553e-7
+TE full grid_jacobi vs metal_scalar DR=1.0700896382331848e-6 DT=1.77919864654541e-5
+TM full cpu_grid vs cpu_scalar DR=2.5309615514501616e-15 DT=5.179190409876355e-14
+TM sample grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TM sample grid_jacobi vs metal_scalar DR=9.592622518539429e-8 DT=1.1920928955078125e-6
+TM full metal_scalar vs cpu_scalar DR=1.1360884049141373e-7 DT=9.222797513475101e-7
+TM full metal_grid_cpu vs cpu_scalar DR=1.1360884049141373e-7 DT=9.222797513475101e-7
+TM full grid_cpu vs metal_scalar DR=0.0 DT=0.0
+TM full metal_grid_jacobi vs cpu_scalar DR=1.4713645317757096e-7 DT=1.3126220107517739e-6
+TM full grid_jacobi vs metal_scalar DR=9.592622518539429e-8 DT=1.1920928955078125e-6
