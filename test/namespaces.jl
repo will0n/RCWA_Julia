@@ -41,7 +41,8 @@ end
         Base.invokelatest() do
             first_backend = getfield(scope,first(order)[1])
             second_backend = getfield(scope,last(order)[1])
-            for fn in (:rcwa_TE,:rcwa_TM,:fast_rcwa_TE,:fast_rcwa_TM,:rcwa_TE_grid,:rcwa_TM_grid)
+            for fn in (:rcwa_TE,:rcwa_TM,:fast_rcwa_TE,:fast_rcwa_TM,:rcwa_TE_grid,:rcwa_TM_grid,
+                       :modes_TE,:modes_TM)
                 @test getfield(scope,fn) === getfield(first_backend,fn)
                 @test getfield(first_backend,fn) !== getfield(second_backend,fn)
             end

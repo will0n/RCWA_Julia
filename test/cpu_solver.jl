@@ -114,7 +114,7 @@ end
                 @test maximum(abs.(diag(W'*P*W).-1)) < 3e-4
             end
             q,W = modes_TM(p,f,nr,ng,n1,n2,wave,theta,IT(lo),IT(hi))
-            A = _cpu_mkl_tests ? P\(K*(E\K)-I) : E*(K*(E\K)-I)
+            A = P\(K*(E\K)-I)  # standalone TM defaults to Li on both CPU backends
             @test all(isfinite,q) && all(isfinite,W)
             @test norm(A*W+W*Diagonal(q.^2))/max(norm(A*W),1) < 3e-4
             @test maximum(abs.(diag(W'*P*W).-1)) < 3e-4

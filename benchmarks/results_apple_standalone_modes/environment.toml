@@ -1,0 +1,14 @@
+parent = "693f647"
+Julia = "1.13.5"
+Metal = "1.13.0"
+cpu_cores = "14"
+baseline = "df0c279"
+memory_bytes = "51539607552"
+os = "26.7.1"
+seed = 707
+threads = 14
+blas_threads = 1
+gpu = "Total Number of Cores: 20"
+BLAS = "LBTConfig([ILP64] libopenblas64_.0.3.30.dylib, [LP64] Accelerate, [ILP64] Accelerate)"
+AppleAccelerate = "0.5.1"
+chip = "Apple M4 Pro"

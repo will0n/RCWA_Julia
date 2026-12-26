@@ -179,3 +179,23 @@ end
     @test only(old.reasons) in (:zero_denominator,:nonfinite)
     @test Array(A) == C
 end
+
+@testset "CUDA IPT device scratch visibility" begin
+    w = .71f0
+    t = asin(w/2)
+    A = te_scan_matrices(1f0,.37f0,1.65f0,1.1f0,1f0,fill(w,3),Float32[t,-t,.11],40)
+    l,V,s = IPT.ipt_batch(A,7,1:81;return_status=true)
+    @test all(iszero,s)
+    scratch = similar(A)
+    for _ in 1:3
+        v,W,status = similar(l),similar(V),CUDA.zeros(Int32,3)
+        fill!(scratch,NaN32)
+        @cuda threads=648 blocks=3 maxregs=64 IPT.ipt_kernel!(
+            v,W,status,A,Int32(1),Int32(12),Val(81),Val(8),scratch,Val(12),Val(true))
+        @test Array(status)==s
+        @test Array(v) ≈ Array(l) atol=1e-5
+        for j in 1:3
+            ipt_check(Array(A)[:,:,j],v[:,j],W[:,:,j],1:81;full=true)
+        end
+    end
+end

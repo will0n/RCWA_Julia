@@ -13,10 +13,14 @@ Base.include(@__MODULE__, joinpath(@__DIR__, "legacy_tm.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "refine.jl"))
 end
 import .ApplScalar: _refinement, _appl_modes!, sqrt_m, fast_rcwa_TE
-const _TM_MODE_DEFAULT = :strict
-Base.include(@__MODULE__, joinpath(@__DIR__, "..", "cpu", "modes.jl"))
-Base.include(@__MODULE__, joinpath(@__DIR__, "..", "common", "tm_geometry.jl"))
+Base.include(@__MODULE__, joinpath(@__DIR__, "modes.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "cpu_scan.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "..", "cpu", "grid.jl"))
 Base.include(@__MODULE__, joinpath(@__DIR__, "..", "common", "full_order.jl"))
+
+function _standalone(a,lo,hi,k,factor,solver)
+    solver in (:cpu,:auto) || (factor===:te && solver===:ipt) ||
+        throw(ArgumentError("unsupported AppleAccelerate eigensolver $solver"))
+    _host_modes(a,lo,hi,k,factor,solver)
+end
 end
