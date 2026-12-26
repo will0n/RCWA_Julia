@@ -15,7 +15,7 @@ function _mode_backend(s,pol,n,k,T)
     s === :cpu && return s
     T === Float32 && n <= 81 || throw(ArgumentError("GPU modes require Float32 and at most 81 orders"))
     s === :jacobi && return s
-    s === :ipt && pol === :TE && isodd(n) && n>=5 && isodd(k) && k<=19 && return s
+    s === :ipt && pol === :TE && isodd(n) && n>=5 && k<=19 && return s
     throw(ArgumentError("unsupported $pol eigensolver $s for $n orders and $k modes"))
 end
 
@@ -24,7 +24,11 @@ function _device_modes(H,k,solver)
     n = size(H,1)
     A = CuArray(Float32.(Symmetric(H)))
     if solver === :ipt
-        vals,W = SmallTEEigen.ipt(A,k,1:n)
+        # The low-level kernel requires odd k. Odd n guarantees k+1 fits.
+        vals,W = SmallTEEigen.ipt(A,k+iseven(k),1:n)
+        if iseven(k)
+            vals,W = vals[1:k],W[:,1:k]
+        end
     elseif 4*(2n*n+5*(n+1)) <= 48*1024
         vals,W = SmallTEEigen.jacobi(A,k,1:n;compact=true)
     else
@@ -50,6 +54,7 @@ function modes_TE(p::T,f::T,nr::T,ng::T,n1::T,n2::T,λ::T,θ::T,lo::Integer,hi::
     s = _mode_backend(eigensolver,:TE,n,k,T)
     orders = Int(lo):Int(hi)
     s === :cpu && return _host_modes(HostModes.modes_TE,T,(p,f,nr,ng,n1,n2,λ,θ),orders,k)
+    HostModes._check_mode_inputs(p,f,nr,ng,n1,n2,λ,θ)
     H = HostModes._te_mode_operator(Float64.((p,f,nr,ng,n1,λ,θ))...,orders)
     return _device_modes(H,k,s)
 end
@@ -61,6 +66,7 @@ function modes_TM(p::T,f::T,nr::T,ng::T,n1::T,n2::T,λ::T,θ::T,lo::Integer,hi::
     s = _mode_backend(eigensolver,:TM,n,k,T)
     orders = Int(lo):Int(hi)
     s === :cpu && return _host_modes(HostModes.modes_TM,T,(p,f,nr,ng,n1,n2,λ,θ),orders,k;factorization)
+    HostModes._check_mode_inputs(p,f,nr,ng,n1,n2,λ,θ)
     H,L,P,_,R = HostModes._tm_mode_operator(Float64.((p,f,nr,ng,n1,λ,θ))...,orders,factorization)
     q,W = _device_modes(H,k,s)
     if factorization === :li

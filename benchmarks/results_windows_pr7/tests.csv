@@ -1,0 +1,99 @@
+run,testset,passed
+native,CPU single-layer solvers,296
+native,CPU modes and correlation,204
+native,CPU order bounds and factorization errors,23
+native,TM MKL versus CUDA physical fields,48
+native,CUDA grid boundary solves and tails,718
+native,Full-order wrappers,30
+native,Device solver and mode forwarding,8
+native,Backend namespaces and legacy entry points,46
+native,Period/depth grids against Float64 references,612
+native,Period/depth grids against Float64 references,611
+native,Grid GPU eigensolvers and incomplete batches,20
+extra2,TM loading in a dynamic benchmark module,3
+extra2,Outgoing square root,3
+extra2,RCWA CUDA versus Float64 reference,160
+extra2,Small CUDA Jacobi eigenpairs,69
+extra2,RCWA with experimental eigensolver,401
+extra2,cuSOLVER subset interface,37
+extra2,Compact Jacobi schedule,64
+extra2,Davidson full-space eigenpairs,257
+extra2,RCWA candidate backends,120
+extra2,Outgoing square root,3
+extra2,RCWA CUDA versus Float64 reference,160
+extra2,Batched Jacobi independent points and full eigenpairs,654
+extra2,Batched status isolation and reuse,16
+extra2,Davidson parameter continuation and lowest spectrum,1648
+extra2,GPU scan assembly and complete RCWA scan,279
+extra2,Davidson bad seeds / failure recovery / and reset,88
+extra2,CPU scan worker consistency and buffer contracts,113
+compat,CUDA automatic solver,43
+compat,CPU IPT,151
+compat,CUDA tiled scalar boundary,51
+compat,Standalone modal interfaces,936
+compat,Standalone input limits and paired columns,111
+compat,TM scalar and paired scans,225
+compat,TM full-basis modes and truncation,318
+compat,Transformed Jacobi row tiling / untruncated fields and P placement,22
+compat,TM invalid arguments,7
+compat,Default solver and native Integer orders,11
+compat,IPT eigenpairs,172
+compat,IPT batch / fallback and invalid input,54
+compat,81 harmonics / mixed acceptance and GPU Jacobi recovery,161
+compat,IPT RCWA and scan,20
+compat,CUDA adaptive Littrow pairs and rejection diagnostics,27
+compat,CUDA IPT device scratch visibility,70
+compat,Pivoted batched solves with one complex RHS,40
+compat,Scan propagation versus pointwise and Float64,94
+compat,Scan backends and supplied modes,18
+compat,Period/depth grids against Float64 references,612
+compat,Period/depth grids against Float64 references,611
+compat,Grid GPU eigensolvers and incomplete batches,20
+dynamic,TM loading in a dynamic benchmark module,3
+cuda5_isolated,CUDA automatic solver,43
+cuda5_isolated,CPU IPT,151
+cuda5_isolated,CUDA tiled scalar boundary,51
+cuda5_isolated,Standalone modal interfaces,936
+cuda5_isolated,Standalone input limits and paired columns,111
+cuda5_isolated,TM scalar and paired scans,225
+cuda5_isolated,TM full-basis modes and truncation,318
+cuda5_isolated,Transformed Jacobi row tiling / untruncated fields and P placement,22
+cuda5_isolated,TM invalid arguments,7
+cuda5_isolated,Default solver and native Integer orders,11
+cuda5_isolated,IPT eigenpairs,172
+cuda5_isolated,IPT batch / fallback and invalid input,54
+cuda5_isolated,81 harmonics / mixed acceptance and GPU Jacobi recovery,161
+cuda5_isolated,IPT RCWA and scan,20
+cuda5_isolated,CUDA adaptive Littrow pairs and rejection diagnostics,27
+cuda5_isolated,CUDA IPT device scratch visibility,70
+cuda5_isolated,Pivoted batched solves with one complex RHS,40
+cuda5_isolated,Scan propagation versus pointwise and Float64,94
+cuda5_isolated,Scan backends and supplied modes,18
+cuda5_isolated,Period/depth grids against Float64 references,612
+cuda5_isolated,Period/depth grids against Float64 references,611
+cuda5_isolated,Grid GPU eigensolvers and incomplete batches,20
+cuda6_isolated,CUDA automatic solver,43
+cuda6_isolated,CPU IPT,151
+cuda6_isolated,CUDA tiled scalar boundary,51
+cuda6_isolated,Standalone modal interfaces,936
+cuda6_isolated,Standalone input limits and paired columns,111
+cuda6_isolated,TM scalar and paired scans,225
+cuda6_isolated,TM full-basis modes and truncation,318
+cuda6_isolated,Transformed Jacobi row tiling / untruncated fields and P placement,22
+cuda6_isolated,TM invalid arguments,7
+cuda6_isolated,Default solver and native Integer orders,11
+cuda6_isolated,IPT eigenpairs,172
+cuda6_isolated,IPT batch / fallback and invalid input,54
+cuda6_isolated,81 harmonics / mixed acceptance and GPU Jacobi recovery,161
+cuda6_isolated,IPT RCWA and scan,20
+cuda6_isolated,CUDA adaptive Littrow pairs and rejection diagnostics,27
+cuda6_isolated,CUDA IPT device scratch visibility,70
+cuda6_isolated,Pivoted batched solves with one complex RHS,40
+cuda6_isolated,Scan propagation versus pointwise and Float64,94
+cuda6_isolated,Scan backends and supplied modes,18
+cuda6_isolated,Period/depth grids against Float64 references,612
+cuda6_isolated,Period/depth grids against Float64 references,611
+cuda6_isolated,Grid GPU eigensolvers and incomplete batches,20
+compat,CUDA version and cuBLAS binding,2
+cuda5_isolated,CUDA version and cuBLAS binding,2
+cuda6_isolated,CUDA version and cuBLAS binding,2

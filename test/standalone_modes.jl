@@ -88,3 +88,32 @@ end
         @test_throws ArgumentError fn(a...,-2,2;eigensolver=:bad)
     end
 end
+
+@testset "Standalone input limits and paired columns" begin
+    a=(600f0,.5f0,1.457f0,1f0,1f0,1.457f0,632.8f0,asin(632.8f0/1200))
+    for model in (MC,MG), fn in (model.modes_TE,model.modes_TM)
+        for idx in 1:8
+            @test_throws ArgumentError fn(Base.setindex(a,NaN32,idx)...,-5,5)
+        end
+    end
+    for fn in (MG.modes_TE,MG.modes_TM)
+        @test_throws ArgumentError fn(a...,-41,41;eigensolver=:jacobi)
+        @test_throws ArgumentError fn(Float64.(a)...,-10,10;eigensolver=:jacobi)
+        @test_throws ArgumentError fn(Base.setindex(a,Inf32,8)...,-10,10;eigensolver=:jacobi)
+    end
+    @test_throws ArgumentError MG.modes_TM(a...,-7,7;eigensolver=:ipt)
+    @test_throws ArgumentError MG.modes_TE(a...,-7,8;eigensolver=:ipt,nmodes=6)
+    @test_throws ArgumentError MG.modes_TE(a...,-40,40;eigensolver=:ipt,nmodes=20)
+    for (N,k) in ((2,2),(2,4),(15,6),(40,2),(40,18))
+        check_modes(MG,Float32,-N,N,k,:ipt,:te)
+        for t in (a[end],-a[end])
+            args = Base.setindex(a,t,8)
+            q,W = MG.modes_TE(args...,-N,N;nmodes=k,eigensolver=:ipt)
+            q1,W1 = MG.modes_TE(args...,-N,N;nmodes=k+1,eigensolver=:ipt)
+            @test Array(q)==Array(q1)[1:k]
+            @test size(W)==(2N+1,k)
+            U,V = Array(W),Array(W1)[:,1:k]
+            @test norm(U*U'-V*V') < 1e-5
+        end
+    end
+end

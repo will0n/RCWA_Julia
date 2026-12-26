@@ -72,7 +72,7 @@ first_mode = Array(Wg)[:,1]  # 整批下载后再用 CPU 索引
 | AppleAccelerate | 默认 `:cpu` 和 `:auto` 使用 Accelerate。TE 可选自适应 CPU `:ipt`，未通过验收时直接求解 | CPU |
 | Metal | 默认 `:cpu` 和 `:auto` 使用 Accelerate。TE/TM 可显式选 `:jacobi`，TE 另有 `:ipt` | 前两者为 CPU 数组，显式 GPU 路径返回两个 MtlArray |
 
-四个后端的独立 TM 均默认 `:li`，也接受 `:strict`、`:direct_p`。CUDA 在主机用 Float64 组装算子，默认用 MKL 求模再上传，输出与输入精度一致。显式 GPU 求模要求 Float32 且 m≤81。Jacobi 支持任意 k，求全谱后选列。IPT 要求 m 为 5 至 81 的奇数，k 为不超过 19 的奇数，拒绝时回退 GPU Jacobi。`:auto` 对 Float64 或 m>81 选择 MKL，对其余偶数 m 或偶数 k 选择 Jacobi，奇数时按下文 CUDA 策略取等效 `N=(m-1)÷2`、`Nc=(k-1)÷2`。详见[独立模态基准](benchmarks/REPORT_STANDALONE_MODES.md)。
+四个后端的独立 TM 均默认 `:li`，也接受 `:strict`、`:direct_p`。CUDA 在主机用 Float64 组装算子，默认用 MKL 求模再上传，输出与输入精度一致。显式 GPU 求模要求 Float32 且 m≤81。Jacobi 支持任意 k，求全谱后选列。IPT 要求 m 为 5 至 81 的奇数，1≤k≤19，独立求模的偶数 k 会多求一列再裁剪（底层 ipt 仍要求奇数），拒绝时回退 GPU Jacobi。`:auto` 对 Float64 或 m>81 选择 MKL，对其余偶数 m 或偶数 k 选择 Jacobi，奇数时按下文 CUDA 策略取等效 `N=(m-1)÷2`、`Nc=(k-1)÷2`。详见[独立模态基准](benchmarks/REPORT_STANDALONE_MODES.md)及 [Windows 最终回归](benchmarks/REPORT_WINDOWS_PR7.md)。独立求模要求所有输入为有限值；弱对比近简并情形使用 MKL `:direct_p` 时建议用 Float64 并核对原始方程残差。
 
 ### Apple 独立求模示例
 

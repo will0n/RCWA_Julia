@@ -1,3 +1,8 @@
+function _check_mode_inputs(p,f,nr,ng,n1,n2,w,theta)
+    all(isfinite,(p,f,nr,ng,n1,n2,w,theta)) && min(p,nr,ng,n1,w)>0 && 0<=f<=1 ||
+        throw(ArgumentError("expected finite inputs, positive period, wavelength and material indices, and 0 ≤ f ≤ 1"))
+end
+
 function _mode_count(O1,O2,nmodes)
     O1 <= O2 || throw(ArgumentError("expected O1 <= O2"))
     n = Int(O2-O1+1)
@@ -10,6 +15,7 @@ function modes_TE(p::T, f::T, nr::T, ng::T,
     n1::T, n2::T, λ::T, θ::T, O1::Integer, O2::Integer;
     nmodes=O2-O1+1, eigensolver=:cpu) where {T<:AbstractFloat}
 
+    _check_mode_inputs(p,f,nr,ng,n1,n2,λ,θ)
     M,k = _mode_count(O1,O2,nmodes)
     H = _te_mode_operator(p,f,nr,ng,n1,λ,θ,Int(O1):Int(O2))
     solver = eigensolver === :auto ? :cpu : eigensolver
@@ -117,6 +123,7 @@ function modes_TM(p::T, f::T, nr::T, ng::T,
                   n1::T, n2::T, λ::T, θ::T, O1::Integer, O2::Integer;
                   factorization=_TM_MODE_DEFAULT, nmodes=O2-O1+1,
                   eigensolver=:cpu) where {T<:AbstractFloat}
+    _check_mode_inputs(p,f,nr,ng,n1,n2,λ,θ)
     n,k = _mode_count(O1,O2,nmodes)
     eigensolver in (:cpu,:auto) || throw(ArgumentError("unsupported TM eigensolver $eigensolver"))
     orders = Int(O1):Int(O2)
