@@ -15,17 +15,26 @@ R, T = rcwa_TE(600., 0.5, 500., 1.457, 1., 1., 1.457, 632.8, 0., 15)
 
 草稿 PR 合并前请给 `Pkg.add` 加上 `rev="codex/offline-nc-calibration"`，或用 `Pkg.develop(path="/path/to/SimpleRCWA1D.jl")` 测试本地检出。发布后可按实际标签指定版本。运行 `Pkg.test("SimpleRCWA1D")` 验证基础 CPU 接口。
 
-包直接导出 CPU 单点、网格、独立求模及辅助函数，使用当前 Julia BLAS。需要特定平台时，在同一 Julia 环境安装并显式加载下表依赖，再通过 `backend` 获取对应模块。各模块沿用下文同名函数的参数、默认值和输出位置。
+包直接导出 CPU 单点、网格、独立求模及辅助函数，使用当前 Julia BLAS。`using SimpleRCWA1D` 同时导出四个后端命名空间。安装并加载对应依赖后，可以直接用模块前缀调用，参数、默认值、返回形状和存储位置与原后端一致。
 
 | 入口 | 安装 | 加载 |
 |---|---|---|
 | `backend(:cpu)` | 无额外依赖 | `using SimpleRCWA1D` |
-| `backend(:mkl)` | `Pkg.add("MKL")` | `using MKL` |
-| `backend(:cuda)` | `Pkg.add(["MKL","CUDA"])` | `using MKL, CUDA` |
-| `backend(:apple)` | `Pkg.add("AppleAccelerate")` | `using AppleAccelerate` |
-| `backend(:metal)` | `Pkg.add(["AppleAccelerate","Metal"])` | `using AppleAccelerate, Metal` |
+| `RCWA_MKL` | `Pkg.add("MKL")` | `using MKL` |
+| `RCWA_CUDA` | `Pkg.add(["MKL","CUDA"])` | `using MKL, CUDA` |
+| `RCWA_Appl` | `Pkg.add("AppleAccelerate")` | `using AppleAccelerate` |
+| `RCWA_Metal` | `Pkg.add(["AppleAccelerate","Metal"])` | `using AppleAccelerate, Metal` |
 
-例如加载 MKL 和 CUDA 后，调用 `backend(:cuda).rcwa_TE_grid(args...; opts...)`。缺少扩展时会报错。MKL 和 AppleAccelerate 会影响当前进程的 BLAS 配置。
+例如在 NVIDIA GPU 上运行以下代码。
+
+```julia
+using MKL, CUDA, SimpleRCWA1D
+args = (604:4:620, 304:4:320, 0.3, 1.457, 1.0, 1.0, 1.457, 632.8, 15)
+DR, DT = RCWA_CUDA.rcwa_TE_grid(args...; Nc=5, orders=-2:2, eigensolver=:jacobi)
+@assert DT isa CuArray{Float32,3} && size(DT) == (5, 5, 5)
+```
+
+Mac 上加载 `using AppleAccelerate, Metal, SimpleRCWA1D`，调用 `RCWA_Metal.rcwa_TE_grid` 返回同形状的 `MtlArray`。两种 GPU 网格都保留设备数组，需要下载时显式调用 `Array(DT)`。缺少扩展时直接调用会报错，不会自动改用 CPU。原有 `backend(:mkl)`、`backend(:cuda)`、`backend(:apple)`、`backend(:metal)` 仍返回底层实现模块，可继续使用。MKL 和 AppleAccelerate 会影响当前进程的 BLAS 配置。
 
 **原有脚本用户**请从仓库根目录启动 `julia --project=windows --threads=auto` 或 `julia --project=apple --threads=auto`，首次运行 `using Pkg; Pkg.instantiate()`。原先的 Windows 对照依赖已迁入 `windows/Project.toml`。下文的 `include` 示例与离线实验使用源码环境，路径均相对于仓库根目录。建议与包入口分开会话，避免同名函数冲突。
 

@@ -2,6 +2,8 @@ module SimpleRCWA1D
 using LinearAlgebra
 using ToeplitzMatrices: SymmetricToeplitz
 export backend
+export RCWA_MKL, RCWA_CUDA, RCWA_Appl, RCWA_Metal
+include("namespaces.jl")
 
 export rcwa_TE, rcwa_TM, fast_rcwa_TE, fast_rcwa_TM, rcwa_TE_grid, rcwa_TM_grid
 export modes_TE, modes_TM, sqrt_m, xcorr_centered

@@ -3,6 +3,13 @@ using Test, SimpleRCWA1D
 @testset "SimpleRCWA1D package" begin
     @test backend(:cpu) === SimpleRCWA1D
     @test_throws ArgumentError backend(:unknown)
+    @test_throws ArgumentError backend(:mkl)
+    @test_throws ArgumentError backend(:cuda)
+    @test_throws ArgumentError backend(:apple)
+    @test_throws ArgumentError backend(:metal)
+    for ns in (RCWA_MKL, RCWA_CUDA, RCWA_Appl, RCWA_Metal)
+        @test_throws ArgumentError ns.rcwa_TE_grid()
+    end
     p, λ = 600., 632.8
     θ = asin(λ/(2p))
     for (solve,grid,modes) in ((rcwa_TE,rcwa_TE_grid,modes_TE),(rcwa_TM,rcwa_TM_grid,modes_TM))
