@@ -19,12 +19,15 @@ See [the TE/TM grid comparison](../benchmarks/REPORT_CUDA_AUTO_GRID.md).
 
 ## Period–depth boundary solver
 
-For `5 ≤ Nc ≤ 15`, `rcwa_TE_grid` and `rcwa_TM_grid` automatically use
+For `0 ≤ Nc ≤ 15`, `rcwa_TE_grid` and `rcwa_TM_grid` automatically use
 [a fused shared-memory kernel](grid_boundary.jl). Each block solves one
 augmented system with warp pivoting and tiled elimination. Scratch arrays
 are reused within the call and status is checked once per grid. Other grid
 sizes and paired scans retain the cuBLAS path.
-See [RTX 4070 results and reproduction steps](../benchmarks/REPORT_CUDA_GRID.md).
+The default `batch_size=:auto` bounds propagation workspace using the grid
+size and retained order count. Positive integers override the chosen limit.
+See the [397×397 comparison](../benchmarks/REPORT_GRID397.md) and
+[GPU plotting guidance](../USAGE.md#gpu-数组绘图与批量下载).
 
 Scalar TE and TM calls default to `boundary=:auto`. For `0 ≤ Nc ≤ 15`
 one block computes the modal factors, solves the system using the same

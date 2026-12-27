@@ -1,4 +1,5 @@
 const _GRID_FLOAT = Float32
+const _GRID_WORKERS = 1
 Base.include(@__MODULE__, joinpath(@__DIR__, "grid.jl"))
 
 function _grid_backend(ps,ds,f,nr,ng,n1,n2,λ,angles,N,Nc,orders,workers,

@@ -190,21 +190,21 @@ IPT 未通过验收的点仍由 GPU Jacobi 重算。自动策略根据级次选�
 ```julia
 include("rcwa_MKL.jl")  # 或选择另一个后端
 using LinearAlgebra
-BLAS.set_num_threads(1)  # 外层按周期并行时，避免 BLAS 嵌套并行
+BLAS.set_num_threads(1)  # 可选，限制当前进程的 BLAS 内层线程
 periods, depths = 604:4:1000, 304:4:700
 args = (periods, depths, 0.3, 1.457, 1.0, 1.0, 1.457, 632.8, 15)
-opts = (; incidence=:littrow, orders=-2:2, workers=Threads.nthreads())
+opts = (; incidence=:littrow, orders=-2:2)  # CPU 默认自动按周期并行
 DR, DT = rcwa_TE_grid(args...; opts...)
 DRtm, DTtm = rcwa_TM_grid(args...; opts..., factorization=:li)
 # 如已安装 Plots
 # using Plots
-# contourf(depths, periods, 100 .* Array(DT[:,:,3]), xlabel="Depth (nm)", ylabel="Period (nm)")
+# contourf(depths, periods, 100 .* Array(@view DT[:,:,3]), xlabel="Depth (nm)", ylabel="Period (nm)")
 ```
 
 - 两个轴取笛卡尔积。输出为 `(length(periods), length(depths), length(orders))`，级次顺序与 `orders` 一致。CPU 返回 Float64 数组，CUDA 和 Metal 返回设备上的 Float32 数组。
 - `incidence=:littrow` 为正角一级 Littrow，θ=asin(λ/(2n₁p))。也可传固定弧度值或与周期一一对应的角度向量。
 - 默认 `Nc=N`，保留全阶模态。`orders` 仅筛选输出，默认取 `-Nc:Nc`。若设置小于 N 的 Nc，应检查截断收敛。TM 网格在四个后端统一默认 `:li`，支持 `:strict` 和 `:direct_p`。
-- 默认 `workers=1`、`eigensolver=:cpu`。GPU 后端可用 `:jacobi`（N ≤ 40），TE 还支持 `:ipt`（2 ≤ N ≤ 40，Nc ≤ 9）。`batch_size=1024` 限制 GPU 每次传播的系统数，不限制整张网格，模态按周期保留。CPU 按周期分配任务，不使用此显存参数。
+- MKL、AppleAccelerate 网格默认 `workers=:auto`。CUDA 和 Metal 网格仍默认 `workers=1`，此时 `workers` 控制主机求模的任务数。四个后端网格默认 `eigensolver=:cpu`。GPU 后端可用 `:jacobi`（N ≤ 40），TE 还支持 `:ipt`（2 ≤ N ≤ 40，Nc ≤ 9）。CUDA 可选 `eigensolver=:auto`。CPU 按周期分配任务，不使用传播批大小。
 
 [调用示例](examples/littrow_te.jl) · [本机速度及精度报告](benchmarks/REPORT_GRID.md)。Windows 运行 `julia --project=. --threads=auto test/grid.jl`；macOS 运行 `julia --project=apple --threads=auto test/grid.jl`。
 
@@ -217,6 +217,55 @@ DRtm5, DTtm5 = rcwa_TM_grid(args...; fastopts..., factorization=:li)
 ```
 
 Mac 上的 100×100 对照可运行 `julia --project=apple --threads=auto benchmarks/apple_grid.jl`。详见[基准说明](benchmarks/README.md)和 [PR #6 的 Apple 回归报告](benchmarks/REPORT_APPLE_PR6.md)。
+
+### CPU 网格自动并行
+
+从仓库根目录运行 `julia --project=. --threads=auto`，Mac 使用 `julia --project=apple --threads=auto`。用 `Threads.nthreads(:default)` 查看当前会话可用的默认线程池大小。只有一个线程时需重新启动 Julia 才能扩充线程池。
+
+```julia
+include("rcwa_MKL.jl")  # Mac 改为 rcwa_appl.jl
+periods, depths = 604:0.1:1000, 304:0.1:700
+args = (periods, depths, 0.3, 1.457, 1.0, 1.0, 1.457, 632.8, 40)
+opts = (; incidence=:littrow, Nc=3, orders=-2:2, workers=:auto)
+DR, DT = rcwa_TE_grid(args...; opts...)
+# TM 使用 rcwa_TM_grid(args...; opts..., factorization=:li)
+```
+
+- 省略 `workers` 与指定 `:auto` 等价。按周期数、深度数、N 和 Nc 估计工作量，任务数不超过周期数与默认线程池大小。单周期或很小的网格走串行路径。每个周期只求模一次，深度循环复用该任务的边界和 LU 缓冲区。
+- 显式指定 `workers=1` 可恢复单任务行为，适合已在外层并行的调用。也可传不超过默认线程池大小的正整数。该默认值仅适用于 CPU 二维网格，不改变配对扫描。CPU 不使用 `batch_size`。
+- 网格函数不会改写进程的 BLAS 线程设置。多个 Julia 任务同时做大矩阵求解时，可在脚本入口尝试 `BLAS.set_num_threads(1)`，避免嵌套并行。该设置影响同一进程中的其他 BLAS 调用。
+- 3961×3961、五级输出的 DR 和 DT 合计约 1.17 GiB，尚未计入求模工作区。如果只看零级，使用 `orders=0:0`，从 `DT[:,:,1]` 取值。基准测试应预热，避免在内存紧张时反复保留大数组。参见[完整网格实测](benchmarks/REPORT_CPU_GRID3961.md)。
+
+### CUDA 自动分批
+
+`Nc` 仍须是 `0:N` 范围内的整数，省略时为 N。`Nc=:auto`、`nc_tol` 等尚未开放。[离线标定](benchmarks/nc_calibration/LATENCY.md)中的查找表只针对指定材料和网格，不会被求解器自动加载。
+
+CUDA 网格省略 `batch_size` 或传 `:auto` 时，根据网格点数与每个系统的工作区大小确定每批上限。传正整数（如 `1024`）仍会固定上限。这个选项与 `eigensolver` 独立。Metal 默认仍为 1024。
+
+TE 和 TM 在 `0 ≤ Nc ≤ 15` 时用共享内存求解边界系统，超过范围使用 cuBLAS。自动分批以约 16 MiB 的可复用传播缓冲区为目标，不含全部输出、模态、状态和库内部工作区。它不查询实时空闲显存。显存紧张时可手动减小批大小；若完整输出仍放不下，应分段扫描深度或减少 `orders`。详见 [397×397 实测](benchmarks/REPORT_GRID397.md)。
+
+### GPU 数组绘图与批量下载
+
+CUDA 和 Metal 网格返回设备数组。绘图库可能逐元素读取输入来计算极值，导致大量同步或触发标量索引错误。先选取所需级次并一次性复制到主机，再调用绘图库。以下示例需要 Plots。
+
+```julia
+using CUDA, Plots
+include("rcwa_CUDA.jl")
+CUDA.allowscalar(false)  # 及早发现意外的逐元素设备访问
+periods, depths = 604:1000, 304:700
+args = (periods, depths, 0.3, 1.457, 1.0, 1.0, 1.457, 632.8, 40)
+orders = -2:2
+opts = (; incidence=:littrow, Nc=3, orders, eigensolver=:auto, batch_size=:auto)
+DR, DT = RCWA_CUDA.rcwa_TE_grid(args...; opts...)
+i0 = only(findall(==(0), orders))  # 此例中第三个切片才是零级
+T0 = Array(@view DT[:, :, i0]) .* 100
+contourf(depths, periods, T0, xlabel="Depth (nm)", ylabel="Period (nm)",
+         colorbar_title="T0 (%)", levels=20)
+```
+
+- 只画零级时可直接传 `orders=0:0`，此时读取 `DT[:,:,1]`。不必为减少输出而改变 `Nc`。
+- 要反复分析多个级次时，先用 `R, T = Array(DR), Array(DT)` 各批量下载一次，再在 CPU 上切片。Metal 的 MtlArray 也可使用 `Array`。避免在循环里逐点读取或反复下载整个数组。
+- 不建议用 `CUDA.@allowscalar` 包住绘图来隐藏问题。计时前先预热，CUDA 计算用 `CUDA.@sync` 包住调用，另行测量下载和绘图，避免把首次编译和渲染算入求解时间。
 
 ## CPU 版 MKL 求解器
 
@@ -243,6 +292,7 @@ MKL 的 `rcwa_TM`、`fast_rcwa_TM` 和 `modes_TM` 与 CUDA 的 TM 求解器采�
 julia --project=apple -e 'using Pkg; Pkg.instantiate()'
 julia test/dynamic_loading.jl
 julia --project=apple test/appl.jl
+julia --project=apple --threads=auto test/cpu_grid_workers.jl
 julia --project=apple test/apple_standalone_modes.jl
 julia --project=apple --threads=4 test/grid.jl
 julia --project=apple test/full_wrappers.jl
@@ -309,6 +359,7 @@ julia --project=. test/single_point.jl
 julia --project=. test/standalone_modes.jl
 julia --project=. test/cuda_auto.jl
 julia --project=. test/cuda_grid_boundary.jl
+julia --project=. --threads=auto test/cpu_grid_workers.jl
 julia --project=. test/namespaces.jl
 ```
 

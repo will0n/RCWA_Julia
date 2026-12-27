@@ -2,11 +2,13 @@
 # by orders: it never changes the Fourier matrix or the interface truncation.
 """
     rcwa_TE_grid(periods, depths, f, nr, ng, n1, n2, λ, N;
-                 incidence=:littrow, Nc=N, orders=-Nc:Nc, workers=1,
-                 eigensolver=:cpu, batch_size=1024)
+                 incidence=:littrow, Nc=N, orders=-Nc:Nc, workers=_GRID_WORKERS,
+                 eigensolver=:cpu, batch_size=:auto)
 
 Return (DR, DT) with axes (period, depth, requested order). Incidence is
 positive first-order Littrow, a fixed angle in radians, or one angle per period.
+Set batch_size to a positive integer to override CUDA's adaptive limit.
+CPU grids default to workers=:auto, GPU grids to one host worker.
 """
 function rcwa_TE_grid(periods,depths,f,nr,ng,n1,n2,λ,N::Integer;kwargs...)
     _grid_input(Val(false),periods,depths,f,nr,ng,n1,n2,λ,N,nothing;kwargs...)
@@ -18,13 +20,21 @@ function rcwa_TM_grid(periods,depths,f,nr,ng,n1,n2,λ,N::Integer;factorization=:
     _grid_input(Val(true),periods,depths,f,nr,ng,n1,n2,λ,N,factorization;kwargs...)
 end
 
+# Metal retains its original limit. CPU backends do not batch propagation.
+_grid_auto_batch(total,Nc) = 1024
+
 function _grid_input(tm,periods,depths,f,nr,ng,n1,n2,λ,N,factorization;
                      Nc::Integer=N,orders=nothing,incidence=:littrow,
-                     workers::Integer=1,eigensolver=:cpu,batch_size::Integer=1024)
+                     workers=_GRID_WORKERS,eigensolver=:cpu,batch_size=:auto)
     0 <= Nc <= N || throw(ArgumentError("expected 0 ≤ Nc ≤ N"))
     N,Nc = Int(N),Int(Nc)
-    1 <= workers <= Threads.nthreads() || throw(ArgumentError("invalid worker count"))
-    batch_size > 0 || throw(ArgumentError("batch_size must be positive"))
+    if workers === :auto && _GRID_WORKERS === :auto
+        workers = _cpu_grid_workers(length(periods),length(depths),N,Nc)
+    end
+    workers isa Integer && 1 <= workers <= Threads.nthreads(:default) ||
+        throw(ArgumentError("invalid grid worker count"))
+    batch_size === :auto || (batch_size isa Integer && batch_size > 0) ||
+        throw(ArgumentError("batch_size must be :auto or a positive integer"))
     T = _GRID_FLOAT
     f,nr,ng,n1,n2,λ = T.((f,nr,ng,n1,n2,λ))
     ps,ds = collect(T,periods),collect(T,depths)
@@ -49,6 +59,8 @@ function _grid_input(tm,periods,depths,f,nr,ng,n1,n2,λ,N,factorization;
         throw(ArgumentError("expected :littrow, radians or an angle vector"))
     end
     all(x->abs(x)<T(pi/2),angles) || throw(ArgumentError("incidence must be within (-π/2,π/2)"))
+    total = length(ps)*length(ds)
+    limit = batch_size === :auto ? _grid_auto_batch(total,Nc) : Int(min(batch_size,total))
     _grid_backend(ps,ds,f,nr,ng,n1,n2,λ,angles,N,Nc,os,Int(workers),tm,
-                  factorization,eigensolver,Int(batch_size))
+                  factorization,eigensolver,limit)
 end
