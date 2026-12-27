@@ -45,7 +45,7 @@
 
 ## 批量扫描与限制
 
-同一周期的不同深度复用模态。397×397 网格只需求模 397 次，仍需解 157,609 个边界系统。MKL 和 AppleAccelerate 默认按工作量自动分配周期任务。CUDA 在 Nc≤15 时用共享内存求解，超过范围走 cuBLAS，并按工作区大小自动分批。[CPU 大网格实测](benchmarks/REPORT_CPU_GRID3961.md) · [CUDA 网格实测](benchmarks/REPORT_GRID397.md)
+同一周期的不同深度复用模态。397×397 网格只需求模 397 次，仍需解 157,609 个边界系统。MKL 和 AppleAccelerate 默认按工作量自动分配周期任务。CUDA 在 Nc≤15 时用共享内存求解，超过范围走 cuBLAS，并按工作区大小自动分批。Metal 也会自动分批，Nc≤15 时使用线程组共享内存。[Apple 网格实测](benchmarks/REPORT_APPLE_PR8.md) · [CPU 大网格实测](benchmarks/REPORT_CPU_GRID3961.md) · [CUDA 网格实测](benchmarks/REPORT_GRID397.md)
 
 GPU 衍射计算使用 Float32。近截止、强对比或近简并时，建议与 Float64 参考交叉检查。自动分批和自动选择特征求解器都不会改变 Nc。当前自动截断仅用于离线研究，尚未接入生产接口。
 

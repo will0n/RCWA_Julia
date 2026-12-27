@@ -236,13 +236,33 @@ DR, DT = rcwa_TE_grid(args...; opts...)
 - 网格函数不会改写进程的 BLAS 线程设置。多个 Julia 任务同时做大矩阵求解时，可在脚本入口尝试 `BLAS.set_num_threads(1)`，避免嵌套并行。该设置影响同一进程中的其他 BLAS 调用。
 - 3961×3961、五级输出的 DR 和 DT 合计约 1.17 GiB，尚未计入求模工作区。如果只看零级，使用 `orders=0:0`，从 `DT[:,:,1]` 取值。基准测试应预热，避免在内存紧张时反复保留大数组。参见[完整网格实测](benchmarks/REPORT_CPU_GRID3961.md)。
 
-### CUDA 自动分批
+### CUDA 与 Metal 自动分批
 
 `Nc` 仍须是 `0:N` 范围内的整数，省略时为 N。`Nc=:auto`、`nc_tol` 等尚未开放。[离线标定](benchmarks/nc_calibration/LATENCY.md)中的查找表只针对指定材料和网格，不会被求解器自动加载。
 
-CUDA 网格省略 `batch_size` 或传 `:auto` 时，根据网格点数与每个系统的工作区大小确定每批上限。传正整数（如 `1024`）仍会固定上限。这个选项与 `eigensolver` 独立。Metal 默认仍为 1024。
+CUDA 和 Metal 网格省略 `batch_size` 或传 `:auto` 时，根据网格点数与每个系统的工作区大小确定每批上限。传正整数（如 `1024`）仍会固定上限。这个选项与 `eigensolver` 独立。Metal 网格的求模选项为 `:cpu`、`:jacobi` 和仅 TE 的 `:ipt`，不接受 `eigensolver=:auto`。
 
-TE 和 TM 在 `0 ≤ Nc ≤ 15` 时用共享内存求解边界系统，超过范围使用 cuBLAS。自动分批以约 16 MiB 的可复用传播缓冲区为目标，不含全部输出、模态、状态和库内部工作区。它不查询实时空闲显存。显存紧张时可手动减小批大小；若完整输出仍放不下，应分段扫描深度或减少 `orders`。详见 [397×397 实测](benchmarks/REPORT_GRID397.md)。
+CUDA 的 TE 和 TM 在 `0 ≤ Nc ≤ 15` 时用共享内存求解边界系统，超过范围使用 cuBLAS。自动分批以约 16 MiB 的可复用传播缓冲区为目标，不含全部输出、模态、状态和库内部工作区。它不查询实时空闲显存。显存紧张时可手动减小批大小；若完整输出仍放不下，应分段扫描深度或减少 `orders`。详见 [397×397 实测](benchmarks/REPORT_GRID397.md)。
+
+Metal 的 TE 网格在 N=40 且显式选 `eigensolver=:ipt` 时使用自适应子块预对角化，支持 Nc=0～9。验收失败的周期在设备上用 Jacobi 重算。其他 N 的网格以及单点、配对扫描保持原有 IPT 策略。
+
+Metal 在 `0 ≤ Nc ≤ 15` 时用线程组共享内存求解边界系统，每批最多 8192 点。Nc 更大时使用设备内存，每批最多 1024 点，同时按每点增广矩阵和传播缓冲区大小将目标工作区限制在 64 MiB 左右，至少一组。手动设置正整数会覆盖这两个上限。每批实际点数不会超过剩余点数。统一内存还要容纳整张网格的输出、状态、模态和主机副本。内存不足时可减小批大小、减少输出级次或分段计算深度。参见 [Apple 网格实测](benchmarks/REPORT_APPLE_PR8.md)。
+
+在 Mac 上用 `julia --project=apple --threads=auto` 启动。以下示例在两个模块中保持相同的 Nc，显示周期为横轴、深度为纵轴的零级透射率。绘图需要另备 Plots，计算不依赖它。
+
+```julia
+include("rcwa_appl.jl")
+include("rcwa_metal.jl")
+ps, ds = 604:1000, 304:700
+a = (ps, ds, .3, 1.457, 1., 1., 1.457, 632.8, 40)
+kw = (; Nc=3, incidence=:littrow, orders=-2:2)
+rc, tc = RCWA_Appl.rcwa_TE_grid(a...; kw..., workers=:auto)
+rg, tg = RCWA_Metal.rcwa_TE_grid(a...; kw..., eigensolver=:jacobi, batch_size=:auto)
+r, t = Array(rg), Array(tg)
+@assert size(t) == size(tc) == (397,397,5)
+using Plots
+heatmap(ps, ds, transpose(t[:,:,3]); xlabel="Period (nm)", ylabel="Depth (nm)")
+```
 
 ### GPU 数组绘图与批量下载
 
@@ -293,6 +313,7 @@ julia --project=apple -e 'using Pkg; Pkg.instantiate()'
 julia test/dynamic_loading.jl
 julia --project=apple test/appl.jl
 julia --project=apple --threads=auto test/cpu_grid_workers.jl
+julia --project=apple --threads=auto test/metal_grid_boundary.jl
 julia --project=apple test/apple_standalone_modes.jl
 julia --project=apple --threads=4 test/grid.jl
 julia --project=apple test/full_wrappers.jl

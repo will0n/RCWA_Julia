@@ -7,7 +7,7 @@
 
 Return (DR, DT) with axes (period, depth, requested order). Incidence is
 positive first-order Littrow, a fixed angle in radians, or one angle per period.
-Set batch_size to a positive integer to override CUDA's adaptive limit.
+Set batch_size to a positive integer to override the GPU backend's adaptive limit.
 CPU grids default to workers=:auto, GPU grids to one host worker.
 """
 function rcwa_TE_grid(periods,depths,f,nr,ng,n1,n2,λ,N::Integer;kwargs...)
@@ -20,7 +20,7 @@ function rcwa_TM_grid(periods,depths,f,nr,ng,n1,n2,λ,N::Integer;factorization=:
     _grid_input(Val(true),periods,depths,f,nr,ng,n1,n2,λ,N,factorization;kwargs...)
 end
 
-# Metal retains its original limit. CPU backends do not batch propagation.
+# Device backends specialize the integer signature. CPU backends do not batch propagation.
 _grid_auto_batch(total,Nc) = 1024
 
 function _grid_input(tm,periods,depths,f,nr,ng,n1,n2,λ,N,factorization;

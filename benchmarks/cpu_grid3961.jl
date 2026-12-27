@@ -39,7 +39,14 @@ function checkresult(x,file,save)
 end
 function trial(io,pol,name,w,rep)
     GC.gc(true)
-    Sys.free_memory() >= 2^31 || error("insufficient free memory for grid")
+    # macOS caches files in reclaimable pages excluded by free_memory().
+    available = Sys.free_memory()
+    if Sys.isapple() && available < 2^31
+        pressure = read(`memory_pressure -Q`,String)
+        percent = parse(Int,only(match(r"free percentage: (\d+)%",pressure).captures))
+        available = Sys.total_memory()*percent÷100
+    end
+    available >= 2^31 || error("insufficient free memory for grid")
     m=@timed solve(pol,3961,3961,w)
     save=OLD && name==:default && rep==1
     dr,dt=map((x,s)->checkresult(x,joinpath(CACHE,"$(pol)_$s.bin"),save),m.value,("R","T"))

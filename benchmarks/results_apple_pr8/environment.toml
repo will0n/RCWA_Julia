@@ -1,0 +1,13 @@
+initial_blas = 10
+pool = 14
+parent = "6dd565f"
+Julia = "1.13.5"
+macOS = "26.7.1"
+Metal = "1.13.0"
+baseline = "41a45e1"
+E = "4"
+P = "10"
+CPU = "Apple M4 Pro"
+RAM = "51539607552"
+gpu = "Total Number of Cores: 20"
+AppleAccelerate = "0.5.1"
