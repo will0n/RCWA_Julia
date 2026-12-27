@@ -22,6 +22,11 @@
 
 ## 本征模式截断如何影响结果？
 
+`N` 决定傅里叶基底大小。减小 `Nc` 会同时减少参与边界匹配的模态和傅里叶级次，可能改变衍射效率。`orders` 只筛选输出。建议先用 `Nc=N` 检查 `N` 是否收敛，再分别为 TE 和 TM 选择 `Nc`。
+
+<details>
+<summary>展开查看独立求模与快速衍射的区别、截断误差和加速比</summary>
+
 以 `N=40` 为例，傅里叶级次为 −40 到 +40。下列操作改变的计算量和保留的信息不同。
 
 | 选择 | 计算规模 | 适用场景 |
@@ -43,11 +48,13 @@
 
 建议先令 `Nc=N` 增大 N，再固定 N，分别对 TE 和 TM 检查多个 Nc 下目标级次的变化。误差可能非单调，能量守恒也不能代替逐级收敛检查。截断测试与上面的第三方对照使用不同基线和 TM 离散方式，加速比不能直接相乘。[截断原始数据](benchmarks/results_external_rcwa/truncation.csv) · [选阶实验](benchmarks/nc_calibration/README.md) · [石英光栅 GPU 耗时标定](benchmarks/nc_calibration/LATENCY.md)
 
+</details>
+
 ## 批量扫描与限制
 
-同一周期的不同深度复用模态。397×397 网格只需求模 397 次，仍需解 157,609 个边界系统。MKL 和 AppleAccelerate 默认按工作量自动分配周期任务。CUDA 在 Nc≤15 时用共享内存求解，超过范围走 cuBLAS，并按工作区大小自动分批。Metal 也会自动分批，Nc≤15 时使用线程组共享内存。[Apple 网格实测](benchmarks/REPORT_APPLE_PR8.md) · [CPU 大网格实测](benchmarks/REPORT_CPU_GRID3961.md) · [CUDA 网格实测](benchmarks/REPORT_GRID397.md)
+同一周期的不同深度共用一组本征模式。CPU 自动分配线程，GPU 自动分批，两者都不会自动选择 `Nc`。GPU 衍射计算使用 Float32，接近截止、折射率对比强或模态近简并时，建议用 Float64 复核。
 
-GPU 衍射计算使用 Float32。近截止、强对比或近简并时，建议与 Float64 参考交叉检查。自动分批和自动选择特征求解器都不会改变 Nc。当前自动截断仅用于离线研究，尚未接入生产接口。
+[网格用法与并行设置](USAGE.md#周期与深度网格) · [MKL 与 CUDA 实测](benchmarks/REPORT_WINDOWS_PR8.md) · [AppleAccelerate 与 Metal 实测](benchmarks/REPORT_APPLE_PR8.md)
 
 ## 快速开始
 
