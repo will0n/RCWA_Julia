@@ -31,6 +31,15 @@ function te_scan_matrices(p,f,nr,ng,n1,waves,angles,N::Integer)
     return A
 end
 
+# Only the N=40 grid showed a consistent gain from the larger IPT block.
+# Keep the legacy scan and single-point dispatch independent.
+function _grid_te_modes(A::MtlArray{Float32,3},Nc,backend,workers)
+    if backend === :ipt && size(A,1)==81
+        return _metal_eigen(A,2Nc+1,41-Nc:41+Nc;ipt=true,adaptive=true)
+    end
+    te_scan_modes(A,Nc;backend,workers)
+end
+
 function te_scan_modes(A::MtlArray{Float32,3},Nc::Integer;backend=:cpu,workers=1)
     n,m,batch = size(A)
     n == m && isodd(n) && batch > 0 || throw(DimensionMismatch("expected odd square matrices"))

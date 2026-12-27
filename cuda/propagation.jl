@@ -252,11 +252,26 @@ function _grid_store!(R,T,r,t,rows,offset)
     return
 end
 
+# Bound per-batch workspace, excluding output, modal storage and vendor scratch.
+# Four complex factors, two efficiencies and one incident normalization per point.
+function _grid_auto_batch(total::Int,Nc::Int)
+    k = 2Nc+1
+    bytes = (4*sizeof(ComplexF32)+2*sizeof(Float32))*k + sizeof(Float32)
+    cap = 65536
+    if Nc > 15
+        # cuBLAS additionally stores a 2k-square LU, RHS and pivots.
+        bytes += sizeof(ComplexF32)*(4k*k+2k) + sizeof(Int32)*(2k+1)
+        cap = 1024
+    end
+    limit = clamp((16*1024^2)÷bytes,1,cap)
+    return min(total,prevpow(2,limit))
+end
+
 function _grid_propagate(periods,depths,n1,n2,wave,angles,N,Nc,values,W,ew,orders,batch_size)
     np,nd,k = length(periods),length(depths),2Nc+1
-    if 5 <= Nc <= 15
+    if 0 <= Nc <= 15
         return _tiled_grid(periods,depths,n1,n2,wave,angles,values,W,ew,
-                           orders,batch_size,Val(k == 11 ? 22 : k <= 19 ? 38 : 62))
+                           orders,batch_size,Val(k <= 11 ? 22 : k <= 19 ? 38 : 62))
     end
     R = CuMatrix{Float32}(undef,np*nd,length(orders))
     T = similar(R)

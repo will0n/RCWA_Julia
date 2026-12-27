@@ -263,9 +263,9 @@ end
 
 # Period varies fastest. Angles are paired with periods and reused at each depth.
 function _metal_grid_factors!(q,x,y1,y2,nc,values,periods,depths,angles,
-                              wave,n1,n2,P,offset,::Val{TM}) where TM
+                              wave,n1,n2,P,offset,count,::Val{TM}) where TM
     z = Int(thread_position_in_grid_1d())
-    if z <= length(q)
+    if z <= size(q,1)*count
         k = size(q,1)
         b = (z-1)÷k+1
         g = offset+b-1
@@ -290,9 +290,8 @@ function _metal_grid_factors!(q,x,y1,y2,nc,values,periods,depths,angles,
     return
 end
 
-function _metal_grid_gather!(out_r,out_t,dr,dt,indices,total,offset)
+function _metal_grid_gather!(out_r,out_t,dr,dt,indices,total,offset,count)
     z = Int(thread_position_in_grid_1d())
-    count = size(dr,2)
     if z <= count*length(indices)
         b,order = (z-1)%count+1,(z-1)÷count+1
         @inbounds begin
@@ -303,6 +302,16 @@ function _metal_grid_gather!(out_r,out_t,dr,dt,indices,total,offset)
         end
     end
     return
+end
+
+# One reusable allocation on the Metal queue, including the final tail.
+# 8192 systems keeps even Nc=15 below 10 MiB. Larger systems also need
+# an augmented complex matrix per point in device memory.
+function _grid_auto_batch(total::Int,Nc::Int)
+    Nc <= 15 && return min(total,8192)
+    k=2Nc+1
+    bytes=40k+4+8*(2k)*(2k+1)
+    min(total,1024,max(1,(64<<20)÷bytes))
 end
 
 """Propagate a period/depth grid using one modal solution per period."""
@@ -334,29 +343,27 @@ function _grid_propagate(periods::Vector{Float32},depths::Vector{Float32},n1,n2,
     total = P*D
     shared = k <= 31
     # Bound scratch by one batch. Commands on this queue consume each
-    # batch before the next one reuses its buffers. Only the tail differs.
-    cap = !shared || k < 11 ? 0 : k == 11 ? 22 : k <= 19 ? 38 : 62
-    threads = cap == 0 ? min(128,32*cld(2k,32)) : cap == 62 ? 320 : 128
+    # batch before the next one reuses its buffers. One SIMD group per
+    # small system needs only the actual augmented matrix, not 62 rows.
+    cap = !shared ? 0 : k < 11 ? 2k : k == 11 ? 22 : k <= 19 ? 38 : 62
+    threads = cap == 0 ? min(128,32*cld(2k,32)) : cap < 22 ? 32 : cap == 62 ? 320 : 128
     info = MtlArray{Int32}(undef,total)
     batch = min(Int(batch_size),total)
-    local q,x,y1,y2,nc,dr,dt,scratch
+    q = MtlArray{ComplexF32}(undef,k,batch)
+    x,y1,y2 = similar(q),similar(q),similar(q)
+    nc = MtlArray{Float32}(undef,batch)
+    dr = MtlArray{Float32}(undef,k,batch)
+    dt = similar(dr)
+    scratch = shared ? nothing : MtlArray{ComplexF32}(undef,2k,2k+1,batch)
     for offset in 0:batch:total-1
         count = min(batch,total-offset)
-        if offset == 0 || count != batch
-            q = MtlArray{ComplexF32}(undef,k,count)
-            x,y1,y2 = similar(q),similar(q),similar(q)
-            nc = MtlArray{Float32}(undef,count)
-            dr = MtlArray{Float32}(undef,k,count)
-            dt = similar(dr)
-            scratch = shared ? nothing : MtlArray{ComplexF32}(undef,2k,2k+1,count)
-        end
         codes = view(info,offset+1:offset+count)
-        @metal threads=128 groups=cld(length(q),128) _metal_grid_factors!(
-            q,x,y1,y2,nc,values,pp,dd,aa,wave,Float32(n1),Float32(n2),P,offset,Val(tm))
+        @metal threads=128 groups=cld(k*count,128) _metal_grid_factors!(
+            q,x,y1,y2,nc,values,pp,dd,aa,wave,Float32(n1),Float32(n2),P,offset,count,Val(tm))
         @metal threads=threads groups=count _metal_boundary!(
             dr,dt,codes,scratch,W,field,q,x,y1,y2,nc,Val(shared),P,offset,Val(cap))
         @metal threads=128 groups=cld(count*length(orders),128) _metal_grid_gather!(
-            out_r,out_t,dr,dt,indices,total,offset)
+            out_r,out_t,dr,dt,indices,total,offset,count)
     end
     # Read status once, preserving the first failing global point.
     for (point,code) in pairs(Array(info))
