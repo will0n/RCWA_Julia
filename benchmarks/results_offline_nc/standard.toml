@@ -1,0 +1,149 @@
+format = 1
+physics_seconds = 0.6063853
+
+[config]
+N = 40
+depths = [304.0, 700.0]
+f = 0.3
+lambda = 632.8
+mode = "standard"
+n1 = 1.0
+n2 = 1.457
+ng = 1.0
+nr = 1.457
+orders = [-2, -1, 0, 1, 2]
+periods = [604.0, 1000.0]
+pols = ["TE", "TM"]
+safety = 0.9
+seed = 92173
+tol = 0.0001
+
+[device]
+blas = 1
+calibration_side = 192
+cuda = "5.11.3"
+gpu = "NVIDIA GeForce RTX 4070"
+julia = "1.12.5"
+reps = 5
+threads = 16
+validation_side = 397
+
+[plans]
+TE = [[4], [5], [3, 4, 4, 4], [3, 3, 4, 4, 4, 4, 4, 4], [3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], [40]]
+TM = [[19], [25], [10, 13, 19, 14], [10, 10, 10, 13, 12, 19, 14, 10], [7, 10, 10, 10, 10, 10, 10, 13, 12, 12, 15, 14, 14, 14, 10, 10], [40]]
+
+[results.TE]
+selected = [4]
+tune_seconds = 6.7378312
+uniform = [4]
+validated = true
+validation_seconds = 5.2237373
+
+    [[results.TE.candidates]]
+    failures = 0
+    mean_nc = 4.0
+    ms = 5.4362
+    policy = [4]
+    times = [5.4362, 5.7737, 5.1786, 8.3984, 5.2357]
+    worst = 8.962921450228478e-5
+    [[results.TE.candidates]]
+    failures = 0
+    mean_nc = 5.0
+    ms = 6.2605
+    policy = [5]
+    times = [6.1879, 9.8174, 6.2605, 8.2471, 6.2284]
+    worst = 6.695250983612677e-5
+    [[results.TE.candidates]]
+    failures = 0
+    mean_nc = 3.75
+    ms = 5.8045
+    policy = [3, 4, 4, 4]
+    times = [5.384, 6.199, 5.8321, 5.8045, 5.3013]
+    worst = 8.962921450228478e-5
+    [[results.TE.candidates]]
+    failures = 0
+    mean_nc = 3.6875
+    ms = 5.445
+    policy = [3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+    times = [5.1066, 6.0817, 7.1192, 5.445, 5.4056]
+    worst = 8.962921450228478e-5
+    [[results.TE.candidates]]
+    failures = 0
+    mean_nc = 40.0
+    ms = 675.8299
+    policy = [40]
+    times = [674.7232, 675.8299, 678.7246, 640.4153, 709.8396]
+    worst = 2.0548847056989228e-6
+
+    [[results.TE.holdout]]
+    failures = 0
+    mean_nc = 4.0
+    ms = 24.707
+    policy = [4]
+    times = [24.707, 29.7601, 22.6285, 22.7964, 26.3095]
+    worst = 8.972806969309577e-5
+
+[results.TM]
+selected = [10, 13, 19, 14]
+tune_seconds = 11.1401373
+uniform = [19]
+validated = true
+validation_seconds = 10.8339213
+
+    [[results.TM.candidates]]
+    failures = 0
+    mean_nc = 19.0
+    ms = 104.6157
+    policy = [19]
+    times = [118.5669, 103.2517, 103.6678, 104.6157, 133.361]
+    worst = 8.207379272834325e-5
+    [[results.TM.candidates]]
+    failures = 0
+    mean_nc = 25.0
+    ms = 200.7162
+    policy = [25]
+    times = [239.6581, 178.1227, 189.3372, 200.7162, 218.1447]
+    worst = 4.205452027505885e-5
+    [[results.TM.candidates]]
+    failures = 0
+    mean_nc = 14.0
+    ms = 59.3986
+    policy = [10, 13, 19, 14]
+    times = [58.2754, 64.8697, 74.4342, 59.3986, 56.0882]
+    worst = 6.333195027174998e-5
+    [[results.TM.candidates]]
+    failures = 0
+    mean_nc = 12.25
+    ms = 41.1723
+    policy = [10, 10, 10, 13, 12, 19, 14, 10]
+    times = [43.7795, 40.2882, 43.7326, 40.5455, 41.1723]
+    worst = 9.022109948912671e-5
+    [[results.TM.candidates]]
+    failures = 0
+    mean_nc = 11.3125
+    ms = 32.6151
+    policy = [7, 10, 10, 10, 10, 10, 10, 13, 12, 12, 15, 14, 14, 14, 10, 10]
+    times = [40.9716, 31.1668, 42.8803, 32.6151, 29.9714]
+    worst = 9.022109948912671e-5
+    [[results.TM.candidates]]
+    failures = 0
+    mean_nc = 40.0
+    ms = 694.7659
+    policy = [40]
+    times = [694.7659, 661.7225, 667.4342, 706.418, 697.6705]
+    worst = 6.120110475182905e-6
+
+    [[results.TM.holdout]]
+    failures = 0
+    mean_nc = 13.977329974811083
+    ms = 208.681
+    policy = [10, 13, 19, 14]
+    times = [200.5478, 225.2905, 219.7307, 208.681, 200.7419]
+    worst = 6.452106655707723e-5
+    [[results.TM.holdout]]
+    failures = 0
+    mean_nc = 19.0
+    ms = 489.1073
+    policy = [19]
+    times = [509.0345, 537.5474, 476.8943, 481.0986, 489.1073]
+    worst = 8.25705315244396e-5

@@ -1,5 +1,5 @@
 # Includes the existing 163 CPU-reference/GPU regression checks.
-include(joinpath(@__DIR__,"runtests.jl"))
+include(joinpath(@__DIR__,"cuda_reference_suite.jl"))
 include(joinpath(@__DIR__,"..","benchmarks","small_eigen.jl"))
 
 @testset "Small CUDA Jacobi eigenpairs" begin

@@ -3,7 +3,7 @@ using Pkg, TOML
 
 function check_version(version)
     mktempdir() do env
-        project = TOML.parsefile(joinpath(@__DIR__, "..", "Project.toml"))
+        project = TOML.parsefile(joinpath(@__DIR__, "..", "windows", "Project.toml"))
         # The comparison package requires CUDA 5. It is not used by the solvers.
         if VersionNumber(version).major >= 6
             delete!(project["deps"], "RigorousCoupledWaveAnalysis")

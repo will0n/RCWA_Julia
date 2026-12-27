@@ -1,8 +1,33 @@
-# RCWA_Julia 函数使用指南
+# SimpleRCWA1D.jl 函数使用指南
 
 [项目首页](README.md) · [加载后端](#加载后端与命名空间) · [独立求模](#独立求模) · [单点与配对扫描](#单点与配对扫描) · [周期与深度网格](#周期与深度网格) · [MKL](#cpu-版-mkl-求解器) · [AppleAccelerate 与 Metal](#apple-独立环境) · [安装与测试](#安装与测试)
 
-从仓库根目录启动 Julia，先按[快速开始](README.md#快速开始)初始化对应环境。下文的文件路径均相对于仓库根目录。
+## 包安装与可选后端
+
+使用 Julia 1.12，在独立项目中执行以下命令。包名为 `SimpleRCWA1D`。按 Git URL 安装不需要注册到 General。
+
+```julia
+using Pkg
+Pkg.add(url="https://github.com/will0n/SimpleRCWA1D.jl.git")
+using SimpleRCWA1D
+R, T = rcwa_TE(600., 0.5, 500., 1.457, 1., 1., 1.457, 632.8, 0., 15)
+```
+
+草稿 PR 合并前请给 `Pkg.add` 加上 `rev="codex/offline-nc-calibration"`，或用 `Pkg.develop(path="/path/to/SimpleRCWA1D.jl")` 测试本地检出。发布后可按实际标签指定版本。运行 `Pkg.test("SimpleRCWA1D")` 验证基础 CPU 接口。
+
+包直接导出 CPU 单点、网格、独立求模及辅助函数，使用当前 Julia BLAS。需要特定平台时，在同一 Julia 环境安装并显式加载下表依赖，再通过 `backend` 获取对应模块。各模块沿用下文同名函数的参数、默认值和输出位置。
+
+| 入口 | 安装 | 加载 |
+|---|---|---|
+| `backend(:cpu)` | 无额外依赖 | `using SimpleRCWA1D` |
+| `backend(:mkl)` | `Pkg.add("MKL")` | `using MKL` |
+| `backend(:cuda)` | `Pkg.add(["MKL","CUDA"])` | `using MKL, CUDA` |
+| `backend(:apple)` | `Pkg.add("AppleAccelerate")` | `using AppleAccelerate` |
+| `backend(:metal)` | `Pkg.add(["AppleAccelerate","Metal"])` | `using AppleAccelerate, Metal` |
+
+例如加载 MKL 和 CUDA 后，调用 `backend(:cuda).rcwa_TE_grid(args...; opts...)`。缺少扩展时会报错。MKL 和 AppleAccelerate 会影响当前进程的 BLAS 配置。
+
+**原有脚本用户**请从仓库根目录启动 `julia --project=windows --threads=auto` 或 `julia --project=apple --threads=auto`，首次运行 `using Pkg; Pkg.instantiate()`。原先的 Windows 对照依赖已迁入 `windows/Project.toml`。下文的 `include` 示例与离线实验使用源码环境，路径均相对于仓库根目录。建议与包入口分开会话，避免同名函数冲突。
 
 ## 函数速查
 
@@ -206,7 +231,7 @@ DRtm, DTtm = rcwa_TM_grid(args...; opts..., factorization=:li)
 - 默认 `Nc=N`，保留全阶模态。`orders` 仅筛选输出，默认取 `-Nc:Nc`。若设置小于 N 的 Nc，应检查截断收敛。TM 网格在四个后端统一默认 `:li`，支持 `:strict` 和 `:direct_p`。
 - MKL、AppleAccelerate 网格默认 `workers=:auto`。CUDA 和 Metal 网格仍默认 `workers=1`，此时 `workers` 控制主机求模的任务数。四个后端网格默认 `eigensolver=:cpu`。GPU 后端可用 `:jacobi`（N ≤ 40），TE 还支持 `:ipt`（2 ≤ N ≤ 40，Nc ≤ 9）。CUDA 可选 `eigensolver=:auto`。CPU 按周期分配任务，不使用传播批大小。
 
-[调用示例](examples/littrow_te.jl) · [本机速度及精度报告](benchmarks/REPORT_GRID.md)。Windows 运行 `julia --project=. --threads=auto test/grid.jl`；macOS 运行 `julia --project=apple --threads=auto test/grid.jl`。
+[调用示例](examples/littrow_te.jl) · [本机速度及精度报告](benchmarks/REPORT_GRID.md)。Windows 运行 `julia --project=windows --threads=auto test/grid.jl`；macOS 运行 `julia --project=apple --threads=auto test/grid.jl`。
 
 在上例的 `opts` 基础上增加 `Nc`，即可采用与 `fast_rcwa_TE`、`fast_rcwa_TM` 相同的模态截断顺序。下面从 31 阶本征问题中保留 11 个模态用于边界匹配，仍然只输出 5 个级次。请用全阶结果检查截断误差。
 
@@ -220,7 +245,7 @@ Mac 上的 100×100 对照可运行 `julia --project=apple --threads=auto benchm
 
 ### CPU 网格自动并行
 
-从仓库根目录运行 `julia --project=. --threads=auto`，Mac 使用 `julia --project=apple --threads=auto`。用 `Threads.nthreads(:default)` 查看当前会话可用的默认线程池大小。只有一个线程时需重新启动 Julia 才能扩充线程池。
+从仓库根目录运行 `julia --project=windows --threads=auto`，Mac 使用 `julia --project=apple --threads=auto`。用 `Threads.nthreads(:default)` 查看当前会话可用的默认线程池大小。只有一个线程时需重新启动 Julia 才能扩充线程池。
 
 ```julia
 include("rcwa_MKL.jl")  # Mac 改为 rcwa_appl.jl
@@ -287,6 +312,47 @@ contourf(depths, periods, T0, xlabel="Depth (nm)", ylabel="Period (nm)",
 - 要反复分析多个级次时，先用 `R, T = Array(DR), Array(DT)` 各批量下载一次，再在 CPU 上切片。Metal 的 MtlArray 也可使用 `Array`。避免在循环里逐点读取或反复下载整个数组。
 - 不建议用 `CUDA.@allowscalar` 包住绘图来隐藏问题。计时前先预热，CUDA 计算用 `CUDA.@sync` 包住调用，另行测量下载和绘图，避免把首次编译和渲染算入求解时间。
 
+## 离线标定 Nc
+
+[石英与空气标定实测](benchmarks/REPORT_OFFLINE_NC.md)。验证网格边长至少 16，需覆盖所有周期段。适用于固定材料、占空比和波长的正一级 Littrow 周期 × 深度扫描。第一步只加载 MKL，第二步需要 NVIDIA GPU 和 CUDA.jl。生产求解器仍接收整数 `Nc`，不会读取标定文件。
+
+```julia
+include("tools/calibrate_Nc.jl")
+using .NCCalibration, LinearAlgebra
+BLAS.set_num_threads(1)  # 独立标定进程中避免嵌套并行
+
+physical = calibrate_Nc(;
+    periods=(604.0, 1000.0), depths=(304.0, 700.0),
+    nr=1.457, ng=1.0, n1=1.0, n2=1.457, λ=632.8, f=0.3,
+    N=40, orders=-2:2, polarization=(:TE, :TM),
+    mode=:standard, tol=1e-4, safety=0.9, seed=92173)
+save_calibration("silica_physical.toml", physical)
+
+include("tools/calibrate_cuda.jl")
+using .NCCUDA
+model = tune_cuda(load_calibration("silica_physical.toml"); validation_side=397)
+save_calibration("silica_cuda.toml", model)
+for pol in (:TE, :TM)
+    result = model["results"][string(pol)]
+    if result["validated"]
+        @show pol predict_Nc(model, pol, 800.0, 500.0)
+    else
+        @warn "标定未通过" pol result["reason"]
+    end
+end
+```
+
+| mode | MKL 训练网格 | CUDA 选阶网格 | 每方案计时轮数 |
+|---|---:|---:|---:|
+| `:quick` | 16×16 | 64×64 | 3 |
+| `:standard` | 32×32 | 192×192 | 5 |
+| `:strict` | 64×64 | 397×397 | 9 |
+
+- `periods`、`depths` 各传两个递增端点。支持 `2 ≤ N ≤ 40`，单偏振可传 `polarization=:TE` 或 `:TM`。TM 固定使用 Li 因子分解。`:strict` 只增加采样和计时密度。示例列出了可选参数的默认值。
+- 物理阶段用同一 `N` 的 MKL Float64 全阶解作参考，比较指定级次和所有可能传播级次的 DR、DT 最大绝对差。周期划为 1、4、8 或 16 个等宽区间，同一区间所有深度共用一个阶数。训练与设备筛选要求误差不超过 `tol*safety`。CUDA 使用 Float32、自动求模和自动分批，按同步耗时中位数选阶，最快值 3% 以内优先简化分组。
+- 两步都返回主机端字典。换 GPU 时可重新加载物理表并运行 `tune_cuda`。换材料、波长、几何范围、偏振、精度要求或 `N` 时重新标定。配置保存在 `model["config"]`，应在使用前核对。文件同名会覆盖。
+- 选阶后在独立随机网格按 `tol` 验收，结果见 `result["holdout"][1]`（存在可行候选时）。`predict_Nc` 对超出范围、未标定或未通过验收的请求报错。单点返回的整数仅适用对应周期段，不要直接用于跨段网格。验证通过不保证连续域达标或 `N` 已收敛。
+
 ## CPU 版 MKL 求解器
 
 [rcwa_MKL.jl](rcwa_MKL.jl) 可在不使用 GPU 的环境中独立运行。与 CUDA 同时加载时使用 `RCWA_MKL` 前缀。物理参数应统一使用 Float32 或 Float64，衍射效率返回 Float64 向量。
@@ -300,7 +366,7 @@ q, W = modes_TM(1.0, .37, 1.65, 1.1, 1.0, 1.2, .71, .11, -40, 40)
 
 MKL 的 `rcwa_TM`、`fast_rcwa_TM` 和 `modes_TM` 与 CUDA 的 TM 求解器采用相同的因子分解选项，默认使用 Li 逆规则（`factorization=:li`）。也可选 `:strict` 或 `:direct_p`。快速版先在完整傅里叶基中恢复物理模态，再保留中心行。旧版的 `:direct_p` 算子可用显式参数选择，截断顺序统一使用新版。详见 [MKL 速度和精度对照](benchmarks/REPORT_MKL_TM.md)。
 
-`modes_TE` 返回单位范数向量。`modes_TM` 按 vᵀPv=1 归一化，P 是逆介电常数的傅里叶卷积矩阵。运行 `julia --project=. test/mkl.jl` 验证 CPU 版，有 NVIDIA GPU 时可另运行 `julia --project=. test/mkl_cuda.jl` 交叉验证。
+`modes_TE` 返回单位范数向量。`modes_TM` 按 vᵀPv=1 归一化，P 是逆介电常数的傅里叶卷积矩阵。运行 `julia --project=windows test/mkl.jl` 验证 CPU 版，有 NVIDIA GPU 时可另运行 `julia --project=windows test/mkl_cuda.jl` 交叉验证。
 
 共享实现与整合前后的 MKL 和 CUDA 对照见[本机整合报告](benchmarks/REPORT_INTEGRATION.md)。
 
@@ -356,32 +422,32 @@ r_host = Array(R)   # 11 个级次 × 128 个扫描点
 
 ## 安装与测试
 
-核心求解器的 CUDA.jl 兼容范围为 `[5.11, 6.0)` 和 `[6.3, 7.0)`。根项目为[第三方对照测试](benchmarks/REPORT_EXTERNAL_RCWA.md)引入 RigorousCoupledWaveAnalysis 1.2.0，该版本要求 CUDA.jl 5，因此完整根环境目前使用 5.x。双版本回归固定测试 **5.11.3** 与 **6.3.1**，仅在 6.3.1 的临时项目中移除此对照依赖。默认特征求解器仍为 MKL（`:cpu`）。
+核心求解器的 CUDA.jl 兼容范围为 `[5.11, 6.0)` 和 `[6.3, 7.0)`。Windows 脚本环境为[第三方对照测试](benchmarks/REPORT_EXTERNAL_RCWA.md)引入 RigorousCoupledWaveAnalysis 1.2.0，该版本要求 CUDA.jl 5，因此完整 Windows 脚本环境目前使用 5.x。双版本回归固定测试 **5.11.3** 与 **6.3.1**，仅在 6.3.1 的临时项目中移除此对照依赖。默认特征求解器仍为 MKL（`:cpu`）。
 
-在有可用 NVIDIA GPU 的机器上运行以下命令。脚本为每个版本复制根 Project.toml 到独立临时目录并启动新进程，核对实际加载的版本和 cuBLAS 命名空间，测试自动选择、单点、TM、IPT、批量传播和二维网格。首次使用可能需要下载依赖。脚本不改写原项目或用户环境的依赖文件。
+在有可用 NVIDIA GPU 的机器上运行以下命令。脚本为每个版本复制 windows/Project.toml 到独立临时目录并启动新进程，核对实际加载的版本和 cuBLAS 命名空间，测试自动选择、单点、TM、IPT、批量传播和二维网格。首次使用可能需要下载依赖。脚本不改写原项目或用户环境的依赖文件。
 
 ```powershell
-julia --startup-file=no --project=. test/cuda_versions.jl
+julia --startup-file=no --project=windows test/cuda_versions.jl
 ```
 
 另见[两版本单点及网格性能对照](benchmarks/REPORT_CUDA_VERSIONS.md)。
 
-根环境使用 Julia 1.12 和支持 MKL 的 x86-64 平台，CUDA 路径另需支持 CUDA 的 NVIDIA GPU。在仓库根目录运行
+Windows 脚本环境使用 Julia 1.12 和支持 MKL 的 x86-64 平台，CUDA 路径另需支持 CUDA 的 NVIDIA GPU。在仓库根目录运行
 
 ```powershell
-julia --project=. -e "using Pkg; Pkg.instantiate()"
-julia --project=. --threads=16 test/scan_eigen.jl
-julia --project=. test/partial_eigen.jl
-julia --project=. test/ipt.jl
-julia --project=. test/propagation.jl
-julia --project=. test/tm.jl
-julia --project=. test/full_wrappers.jl
-julia --project=. test/single_point.jl
-julia --project=. test/standalone_modes.jl
-julia --project=. test/cuda_auto.jl
-julia --project=. test/cuda_grid_boundary.jl
-julia --project=. --threads=auto test/cpu_grid_workers.jl
-julia --project=. test/namespaces.jl
+julia --project=windows -e "using Pkg; Pkg.instantiate()"
+julia --project=windows --threads=16 test/scan_eigen.jl
+julia --project=windows test/partial_eigen.jl
+julia --project=windows test/ipt.jl
+julia --project=windows test/propagation.jl
+julia --project=windows test/tm.jl
+julia --project=windows test/full_wrappers.jl
+julia --project=windows test/single_point.jl
+julia --project=windows test/standalone_modes.jl
+julia --project=windows test/cuda_auto.jl
+julia --project=windows test/cuda_grid_boundary.jl
+julia --project=windows --threads=auto test/cpu_grid_workers.jl
+julia --project=windows test/namespaces.jl
 ```
 
 以上 GPU 测试需要可用的 CUDA 设备。独立 MKL 测试见上文。Apple 芯片请使用上方的 [Apple 独立环境](#apple-独立环境)。其他专项实验的运行方式见 [基准说明](benchmarks/README.md)。

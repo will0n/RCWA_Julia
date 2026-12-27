@@ -4,7 +4,7 @@
 using Test, LinearAlgebra, CUDA, MKL
 
 if !isdefined(@__MODULE__, :reference_rcwa)
-    include(joinpath(@__DIR__, "runtests.jl"))
+    include(joinpath(@__DIR__, "cuda_reference_suite.jl"))
 end
 if !isdefined(@__MODULE__, :SmallTEEigen)
     include(joinpath(@__DIR__, "..", "experimental", "small_eigen.jl"))

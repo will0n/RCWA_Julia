@@ -1,5 +1,21 @@
 RCWA 性能验证
 
+## Windows 与 CUDA 基准环境
+
+从仓库根目录运行下列命令。Windows 基准环境位于 `windows/Project.toml`，可单独安装基准对照所需的依赖。
+
+```sh
+julia --project=windows -e 'using Pkg; Pkg.instantiate()'
+julia --project=windows --threads=auto test/mkl.jl
+julia --project=windows --threads=16 test/grid.jl
+```
+
+CUDA 双版本兼容性测试会从该项目创建临时环境，不修改现有环境。
+
+```sh
+julia --startup-file=no test/cuda_versions.jl
+```
+
 ## MKL 和 CUDA 单点计算
 
 [单点报告及复现步骤](REPORT_SINGLE_POINT.md)对比 v1.1.0 与 CPU IPT、CUDA 共享内存边界求解，包含斜入射和 Littrow 算例。
