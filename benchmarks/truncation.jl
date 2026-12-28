@@ -1,4 +1,4 @@
-# julia --project=. --threads=1 benchmarks/truncation.jl
+# julia --project=windows --threads=1 benchmarks/truncation.jl
 using LinearAlgebra, Statistics, Random
 include("../cpu/mkl.jl")
 

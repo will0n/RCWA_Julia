@@ -9,7 +9,7 @@ else
     cpu_ns, gpu_ns = RCWA_MKL, RCWA_CUDA
 end
 @testset "Installed package extensions" begin
-    @test pkgversion(SimpleRCWA1D) == v"1.2.1"
+    @test pkgversion(SimpleRCWA1D) == v"1.2.2"
     for name in (:rcwa_TE_grid,:rcwa_TM_grid)
         args=(604:4:620,304:4:320,.3,1.457,1.,1.,1.457,632.8,15)
         kw=(;Nc=5,orders=-2:2)

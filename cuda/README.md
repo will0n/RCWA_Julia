@@ -15,7 +15,7 @@ for N≥2 and Nc≤3, and also for N=40 with Nc=4…9. Remaining TE cases use
 Jacobi. Rejected IPT points still fall back to GPU Jacobi. Explicit choices,
 TE callbacks and supplied modes keep their existing behaviour. Selection
 is independent of the scalar boundary solver and TM factorization.
-See [the TE/TM grid comparison](../benchmarks/REPORT_CUDA_AUTO_GRID.md).
+See [the TE/TM grid comparison](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_CUDA_AUTO_GRID.md).
 
 ## Period–depth boundary solver
 
@@ -26,14 +26,14 @@ are reused within the call and status is checked once per grid. Other grid
 sizes and paired scans retain the cuBLAS path.
 The default `batch_size=:auto` bounds propagation workspace using the grid
 size and retained order count. Positive integers override the chosen limit.
-See the [397×397 comparison](../benchmarks/REPORT_GRID397.md) and
+See the [397×397 comparison](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_GRID397.md) and
 [GPU plotting guidance](../USAGE.md#gpu-数组绘图与批量下载).
 
 Scalar TE and TM calls default to `boundary=:auto`. For `0 ≤ Nc ≤ 15`
 one block computes the modal factors, solves the system using the same
 shared-memory kernel and returns device vectors. Larger systems use cuBLAS.
 Use `boundary=:cublas` to force the previous path or `boundary=:tiled`
-to require the shared-memory solver. See [single-point benchmarks](../benchmarks/REPORT_SINGLE_POINT.md).
+to require the shared-memory solver. See [single-point benchmarks](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_SINGLE_POINT.md).
 
 ## TM modes and reciprocal permittivity
 
@@ -79,7 +79,7 @@ rows of the physical change of basis. When all rows exceed the shared
 memory budget, groups of rows are accumulated in separate launches.
 The CPU path uses a Float64 symmetric partial eigensolve. Both paths pass
 Float32 modes to the common ComplexF32 GPU boundary solver.
-See [TM measurements and convergence](../benchmarks/REPORT_TM.md).
+See [TM measurements and convergence](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_TM.md).
 
 ## Adaptive IPT with GPU Jacobi fallback
 
@@ -133,10 +133,9 @@ the Jacobi shared memory budget, it accumulates groups of rows separately.
 The host reads one Int32 per point after the kernels finish. Nonfinite input
 or failed Jacobi raises an exception. Flags are 0 for IPT and 1 for Jacobi.
 
-Run `julia test/ipt.jl` and `julia --threads=16 benchmarks/ipt.jl`.
-The benchmark supports a short `--quick` run in a temporary directory.
-See [original measurements](../benchmarks/REPORT_IPT.md) and the
-[adaptive Littrow benchmark](../benchmarks/REPORT_CUDA_LITTROW_IPT.md).
+Run `julia --project=windows test/ipt.jl`. See the [archived benchmark scripts](https://github.com/will0n/SimpleRCWA1D.jl/tree/v1.2.1/benchmarks) for the original measurements.
+See [original measurements](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_IPT.md) and the
+[adaptive Littrow benchmark](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_CUDA_LITTROW_IPT.md).
 
 For diagnostics, append a per-point reason and a count per observed reason.
 This uses the existing status transfer. Each rejected point contributes
@@ -214,18 +213,12 @@ Implementation details:
 Run from the repository root in the Julia environment containing CUDA and MKL:
 
 ```text
-julia test/small_eigen.jl
-julia benchmarks/small_eigen.jl
-julia benchmarks/small_eigen.jl --confirm
+julia --project=windows test/small_eigen.jl
 ```
 
-The test command includes the existing RCWA regression suite. The benchmark
-records individual synchronized wall-time samples, summaries and environment
-metadata under `benchmarks/results_small_eigen*`. `--confirm` uses 10 calls
-per sample, synchronizing every GPU call. `benchmarks/tune_small_eigen.jl`
-prints kernel resource usage and CUDA event timings for 128/256 threads.
+The test includes the CUDA regression suite. The original timing and tuning scripts are archived with v1.2.1.
 
-See [the measured report](../benchmarks/REPORT_SMALL_EIGEN.md) before enabling
+See [the measured report](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_SMALL_EIGEN.md) before enabling
 the Jacobi backend in a performance-sensitive workflow.
 
 ## Follow-up experiments: compact schedule and partial spectrum
@@ -280,15 +273,11 @@ interfaces throw on nonconvergence; reuse interfaces require the caller to
 check their workspace status before trusting outputs.
 
 ```text
-julia test/partial_eigen.jl
-julia benchmarks/partial_eigen.jl
-julia benchmarks/partial_eigen.jl --confirm
+julia --project=windows test/partial_eigen.jl
 ```
 
-These benchmarks preserve the earlier results and write separate
-`results_partial_eigen*` directories. They distinguish solver reuse,
-allocating/checked calls, RCWA total times, and explicit accuracy gates.
-See [the follow-up results](../benchmarks/REPORT_PARTIAL_EIGEN.md).
+The archived comparison includes solver reuse, allocation and accuracy checks.
+See [the follow-up results](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_PARTIAL_EIGEN.md).
 
 ## Parameter scans: batched Jacobi and Davidson continuation
 
@@ -366,7 +355,7 @@ for error checking. A singular system or nonfinite efficiency raises an
 error with the point index. Intermediate storage includes the 2k×2k×B
 ComplexF32 array, so very large scans may need to be split into batches.
 
-See [propagation benchmarks](../benchmarks/REPORT_PROPAGATION.md) for the
+See [propagation benchmarks](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_PROPAGATION.md) for the
 same-mode and complete RCWA comparisons against the pointwise implementation.
 
 CPU batching uses independent Julia tasks and reusable task-local matrix
@@ -377,11 +366,9 @@ setting. CPU comparison timings include bulk downloads/uploads when GPU
 input/output is required.
 
 ```text
-julia --threads=16 test/scan_eigen.jl
-julia test/partial_eigen.jl
-julia --threads=16 benchmarks/scan_eigen.jl
-julia --threads=16 benchmarks/scan_eigen.jl --confirm
+julia --project=windows --threads=16 test/scan_eigen.jl
+julia --project=windows test/partial_eigen.jl
 ```
 
-See [the scan measurements](../benchmarks/REPORT_SCAN_EIGEN.md) for accuracy,
+See [the scan measurements](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_SCAN_EIGEN.md) for accuracy,
 whole-sweep timing, CPU threading comparisons, and remaining limitations.

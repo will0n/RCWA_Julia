@@ -1,4 +1,4 @@
-# julia --project=. --threads=1 benchmarks/external_rcwa.jl
+# julia --project=windows --threads=1 benchmarks/external_rcwa.jl
 using LinearAlgebra, Statistics, Random, CUDA
 import RigorousCoupledWaveAnalysis as R
 include("../cpu/mkl.jl")

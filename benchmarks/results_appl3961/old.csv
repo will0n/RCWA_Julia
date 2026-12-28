@@ -1,5 +1,0 @@
-version,pol,case,workers_arg_zero_is_default,pool,blas,round,seconds,allocated_bytes,gc_seconds,DR_delta,DT_delta
-old,TE,default,0,14,10,1,27.229330208,4731745088,0.103883626,0.0,0.0
-old,TE,fixed,14,14,1,1,2.886460459,4731805648,0.087401046,0.0,0.0
-old,TM,default,0,14,10,1,27.874818458,6555892464,0.130579664,0.0,0.0
-old,TM,fixed,14,14,1,1,2.96331425,6555953408,0.093038381,0.0,0.0

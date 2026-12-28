@@ -1,6 +1,15 @@
 # Includes the existing 163 CPU-reference/GPU regression checks.
 include(joinpath(@__DIR__,"cuda_reference_suite.jl"))
-include(joinpath(@__DIR__,"..","benchmarks","small_eigen.jl"))
+using Test, LinearAlgebra, CUDA, Random
+if !isdefined(@__MODULE__, :fast_rcwa_TE)
+    include(joinpath(@__DIR__, "..", "rcwa_CUDA.jl"))
+end
+if !isdefined(@__MODULE__, :SmallTEEigen)
+    include(joinpath(@__DIR__, "..", "cuda", "eigen.jl"))
+end
+using .SmallTEEigen
+CUDA.allowscalar(false)
+include(joinpath(@__DIR__, "te_input_reference.jl"))
 
 @testset "Small CUDA Jacobi eigenpairs" begin
     rng = MersenneTwister(126)

@@ -2,7 +2,7 @@
 
 用 Julia 的严格耦合波分析法（RCWA）计算各衍射级次的反射率和透射率。支持 TE、TM 单点计算和周期 × 深度扫描，可在 MKL、CUDA、AppleAccelerate 和 Metal 上运行。
 
-[函数使用指南](USAGE.md) · [扫描示例](examples/littrow_te.jl) · [性能与精度](benchmarks/REPORT_EXTERNAL_RCWA.md) · [Mac 回归](benchmarks/REPORT_APPLE_PR6.md) · [独立求模](benchmarks/REPORT_APPLE_STANDALONE_MODES.md)
+[函数使用指南](USAGE.md) · [扫描示例](examples/littrow_te.jl) · [性能与精度](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_EXTERNAL_RCWA.md) · [Mac 回归](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_APPLE_PR6.md) · [独立求模](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_APPLE_STANDALONE_MODES.md)
 
 ## 与 RigorousCoupledWaveAnalysis.jl 的区别
 
@@ -18,7 +18,7 @@
 
 当沿槽线的波矢分量为零时，TE 与 TM 解耦。保留相同的 M 个傅里叶级次，本项目单偏振特征矩阵为 M×M，第三方矢量对照为 2M×2M。这一优势也适用于非 Littrow 的平面内斜入射。一般锥形入射可能产生偏振耦合，超出本项目适用范围。
 
-> **同阶全谱对照**　8 组单线程双精度 Littrow 算例中，本项目 MKL 相对第三方 CPU ETM 加速 **7.96～21.42 倍**。TM 采用 `:strict`，没有额外截断本征模式。总反射率和总透射率最大绝对差为 **1.47 × 10⁻¹³**，该数字只衡量两种实现的总功率一致性。[测试条件与加速原因](benchmarks/REPORT_EXTERNAL_RCWA.md)
+> **同阶全谱对照**　8 组单线程双精度 Littrow 算例中，本项目 MKL 相对第三方 CPU ETM 加速 **7.96～21.42 倍**。TM 采用 `:strict`，没有额外截断本征模式。总反射率和总透射率最大绝对差为 **1.47 × 10⁻¹³**，该数字只衡量两种实现的总功率一致性。[测试条件与加速原因](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_EXTERNAL_RCWA.md)
 
 ## 本征模式截断如何影响结果？
 
@@ -46,7 +46,7 @@
 
 若目标是绝对差小于 10⁻⁴，表中 TE 在 Nc=3 已达标，TM Li 到 Nc=9 仍未达标。即使覆盖全部传播级次，倏逝模式仍会影响边界匹配。减小 Nc 也不一定节省时间，例如 GPU Jacobi 仍需旋转全谱。
 
-建议先令 `Nc=N` 增大 N，再固定 N，分别对 TE 和 TM 检查多个 Nc 下目标级次的变化。误差可能非单调，能量守恒也不能代替逐级收敛检查。截断测试与上面的第三方对照使用不同基线和 TM 离散方式，加速比不能直接相乘。[截断原始数据](benchmarks/results_external_rcwa/truncation.csv) · [选阶实验](benchmarks/nc_calibration/README.md) · [石英光栅 GPU 耗时标定](benchmarks/nc_calibration/LATENCY.md)
+建议先令 `Nc=N` 增大 N，再固定 N，分别对 TE 和 TM 检查多个 Nc 下目标级次的变化。误差可能非单调，能量守恒也不能代替逐级收敛检查。截断测试与上面的第三方对照使用不同基线和 TM 离散方式，加速比不能直接相乘。[截断原始数据](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/results_external_rcwa/truncation.csv) · [选阶实验](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/nc_calibration/README.md) · [石英光栅 GPU 耗时标定](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/nc_calibration/LATENCY.md)
 
 </details>
 
@@ -54,7 +54,7 @@
 
 同一周期的不同深度共用一组本征模式。CPU 自动分配线程，GPU 自动分批，两者都不会自动选择 `Nc`。GPU 衍射计算使用 Float32，接近截止、折射率对比强或模态近简并时，建议用 Float64 复核。
 
-[网格用法与并行设置](USAGE.md#周期与深度网格) · [MKL 与 CUDA 实测](benchmarks/REPORT_WINDOWS_PR8.md) · [AppleAccelerate 与 Metal 实测](benchmarks/REPORT_APPLE_PR8.md)
+[网格用法与并行设置](USAGE.md#周期与深度网格) · [MKL 与 CUDA 实测](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_WINDOWS_PR8.md) · [AppleAccelerate 与 Metal 实测](https://github.com/will0n/SimpleRCWA1D.jl/blob/v1.2.1/benchmarks/REPORT_APPLE_PR8.md)
 
 ## 快速开始
 
