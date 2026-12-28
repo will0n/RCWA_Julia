@@ -1,0 +1,10 @@
+stage,seconds
+github,3.1657785
+core_precompile,0.678036625
+core_load,0.4557665
+pkg_test,6.4480735
+optional_add,1.099986375
+extensions_precompile,3.391272541
+extensions_load,1.241548333
+develop,1.605714625
+dev_precompile,3.568143458

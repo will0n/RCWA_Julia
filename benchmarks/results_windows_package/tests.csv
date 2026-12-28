@@ -1,0 +1,26 @@
+suite,test,passes
+package_5.11.3,"SimpleRCWA1D package",22
+package_5.11.3,"Installed package extensions",41
+package_5.11.3,"Outgoing square root",3
+package_5.11.3,"RCWA CUDA versus Float64 reference",160
+windows_5.11.3,"CPU single-layer solvers",296
+windows_5.11.3,"CPU modes and correlation",204
+windows_5.11.3,"CPU order bounds and factorization errors",23
+windows_5.11.3,"CPU grid worker selection",4
+windows_5.11.3,"Reused boundary LU storage",4
+windows_5.11.3,"CPU grid worker equivalence",56
+windows_5.11.3,"CUDA grid boundary solves and tails",1726
+windows_5.11.3,"CUDA automatic grid batches",22
+windows_5.11.3,"Period/depth grids against Float64 references",612
+windows_5.11.3,"Period/depth grids against Float64 references",611
+windows_5.11.3,"Grid GPU eigensolvers and incomplete batches",20
+windows_5.11.3,"CUDA automatic solver",43
+windows_5.11.3,"IPT eigenpairs",172
+windows_5.11.3,"IPT batch, fallback and invalid input",54
+windows_5.11.3,"81 harmonics, mixed acceptance and GPU Jacobi recovery",161
+windows_5.11.3,"IPT RCWA and scan",20
+windows_5.11.3,"CUDA adaptive Littrow pairs and rejection diagnostics",27
+windows_5.11.3,"CUDA IPT device scratch visibility",70
+windows_5.11.3,"Standalone modal interfaces",936
+windows_5.11.3,"Standalone input limits and paired columns",111
+package_6.3.1,"Installed package extensions",41

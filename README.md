@@ -1,4 +1,4 @@
-# RCWA_Julia · 单层一维光栅
+# SimpleRCWA1D.jl · 单层一维光栅
 
 用 Julia 的严格耦合波分析法（RCWA）计算各衍射级次的反射率和透射率。支持 TE、TM 单点计算和周期 × 深度扫描，可在 MKL、CUDA、AppleAccelerate 和 Metal 上运行。
 
@@ -6,9 +6,9 @@
 
 ## 与 RigorousCoupledWaveAnalysis.jl 的区别
 
-如果目标是优化**单层一维矩形光栅**，跟踪指定衍射级次随周期、深度变化的效率，RCWA_Julia 可以直接输出所需级次。若研究多层干涉、二维图形、吸收或层内电磁场，优先考虑 RigorousCoupledWaveAnalysis.jl 的通用矢量模型。
+如果目标是优化**单层一维矩形光栅**，跟踪指定衍射级次随周期、深度变化的效率，SimpleRCWA1D.jl 可以直接输出所需级次。若研究多层干涉、二维图形、吸收或层内电磁场，优先考虑 RigorousCoupledWaveAnalysis.jl 的通用矢量模型。
 
-| 比较项 | RCWA_Julia | RigorousCoupledWaveAnalysis.jl 1.2.0 |
+| 比较项 | SimpleRCWA1D.jl | RigorousCoupledWaveAnalysis.jl 1.2.0 |
 |---|---|---|
 | 结构与材料 | 单层一维二元矩形光栅，实数正折射率、各向同性 | 多层结构、二维周期图形、复介电常数和部分各向异性材料 |
 | 入射与偏振 | 正入射或入射面垂直于槽线的斜入射，独立求 TE 或 TM | 可指定极角和方位角，联立横向场分量 |
@@ -58,17 +58,12 @@
 
 ## 快速开始
 
-在仓库根目录按平台选择一条命令启动 Julia。
-
-| 平台 | 启动命令 | 可用后端 |
-|---|---|---|
-| x86-64，支持 MKL | `julia --project=. --threads=auto` | MKL、CUDA（需 NVIDIA GPU） |
-| Apple 芯片 Mac | `julia --project=apple --threads=auto` | AppleAccelerate、Metal |
-
-首次使用时在 Julia 中运行 `using Pkg; Pkg.instantiate()`。下面用 CPU 计算一级 Littrow 入射下的零级透射效率。
+使用 Julia 1.12，在目标环境中按仓库地址安装。下面用 CPU 计算一级 Littrow 入射下的零级透射效率。
 
 ```julia
-include(Sys.isapple() ? "rcwa_appl.jl" : "rcwa_MKL.jl")
+using Pkg
+Pkg.add(url="https://github.com/will0n/SimpleRCWA1D.jl.git")
+using SimpleRCWA1D
 
 p, λ, N = 600.0, 632.8, 15
 θ = asin(λ / (2p))  # 入射侧折射率为 1
@@ -76,6 +71,6 @@ DR, DT = rcwa_TE(p, 0.5, 500.0, 1.457, 1.0, 1.0, 1.457, λ, θ, N)
 println("零级透射效率 = ", 100 * DT[N+1], "%")
 ```
 
-更多调用方式见[函数速查](USAGE.md#函数速查)、[GPU 与配对扫描](USAGE.md#单点与配对扫描)和[周期与深度网格](USAGE.md#周期与深度网格)。根环境中的第三方对照包要求 CUDA.jl 5.x，核心求解器的 CUDA.jl 6 测试方式见[安装与测试](USAGE.md#安装与测试)。
+更多调用方式见[函数速查](USAGE.md#函数速查)、[GPU 与配对扫描](USAGE.md#单点与配对扫描)和[周期与深度网格](USAGE.md#周期与深度网格)。[可选后端与源码环境](USAGE.md#包安装与可选后端) · [离线标定 Nc](USAGE.md#离线标定-nc)。
 
 [基准测试](benchmarks/README.md) · [许可证](LICENSE)

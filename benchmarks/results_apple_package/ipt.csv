@@ -1,0 +1,9 @@
+test,Nc_or_k,total,accepted,fallback,reason
+modes_12,7,1,1,0,accepted
+modes_0,7,1,0,1,disabled
+apple_modes,7,1,1,0,checked
+grid,3,397,397,0,accepted=397
+scan,3,128,0,128,residual=33|spectral_bound=95
+point,3,1,0,1,zero_denominator=1
+point,5,1,0,1,zero_denominator=1
+point,9,1,0,1,zero_denominator=1

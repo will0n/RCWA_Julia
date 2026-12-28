@@ -1,0 +1,6 @@
+CUDA = "5.11.3"
+threads = 16
+BLAS = 1
+gpu = "NVIDIA GeForce RTX 4070"
+Julia = "1.12.5"
+MKL = "0.9.1"

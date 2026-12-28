@@ -1,0 +1,5 @@
+case,route,n,min_us,median_us,p25,p75,host_bytes,device_bytes,delta1,delta2,qerr,muerr,residual,column,orth,normal,cluster
+mkl_large_40_3_TE_te_cpu,main,3,3.2326495999999996e6,3.2497406999999997e6,3.2411951499999994e6,3.26467465e6,1.57150139e9,0,0.0,0.0,,,,,,,
+mkl_large_40_3_TE_te_cpu,namespace,3,3.2204651e6,3.2776879e6,3.2490765e6,3.30673825e6,1.571500766e9,0,0.0,0.0,,,,,,,
+mkl_large_40_3_TM_li_cpu,main,3,3.4066980999999996e6,3.4244401999999997e6,3.4155691499999994e6,3.4623214e6,3.673545773e9,0,0.0,0.0,,,,,,,
+mkl_large_40_3_TM_li_cpu,namespace,3,3.3427859e6,3.3898646e6,3.36632525e6,3.40655955e6,3.673547309e9,0,0.0,0.0,,,,,,,

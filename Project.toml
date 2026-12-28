@@ -1,11 +1,33 @@
+name = "SimpleRCWA1D"
+uuid = "8a1632f7-cc83-4941-9452-9475ad595851"
+version = "1.2.1"
+
 [deps]
-CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
-MKL = "33e6dc65-8f57-5167-99aa-e5a354878fb2"
-RigorousCoupledWaveAnalysis = "c8f76c1c-e1da-11e9-2f58-db462fa08db6"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 ToeplitzMatrices = "c751599d-da0a-543b-9d20-d0a503d91d24"
 
+[weakdeps]
+AppleAccelerate = "13e28ba4-7ad8-5781-acae-3021b1ed3924"
+Metal = "dde4c033-4e86-420c-a63e-0dd931031962"
+CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
+MKL = "33e6dc65-8f57-5167-99aa-e5a354878fb2"
+
+[extensions]
+SimpleRCWA1DMKLExt = "MKL"
+SimpleRCWA1DCUDAExt = ["MKL", "CUDA"]
+SimpleRCWA1DAppleExt = "AppleAccelerate"
+SimpleRCWA1DMetalExt = ["AppleAccelerate", "Metal"]
+
 [compat]
+AppleAccelerate = "0.4, 0.5"
+Metal = "1.4"
 CUDA = "5.11, 6.3"
 MKL = "0.9"
 ToeplitzMatrices = "0.8.5"
 julia = "1.12"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

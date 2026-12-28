@@ -1,0 +1,3 @@
+stage,seconds,status
+github,92.594353292,installed_registry_TLS_warning
+core_precompile,9.974743333,FFTW_1.9.0_load_failed_ccall_library_name
