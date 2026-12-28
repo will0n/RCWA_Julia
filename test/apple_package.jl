@@ -14,7 +14,7 @@ BLAS.set_num_threads(1)
 const A=RCWA_Appl
 const G=RCWA_Metal
 @testset "Apple package and device placement" begin
-    @test pkgversion(SimpleRCWA1D)==v"1.2.1"
+    @test pkgversion(SimpleRCWA1D)==v"1.2.2"
     @test backend(:cpu)===SimpleRCWA1D
     @test backend(:metal)===G._solver()
     @test backend(:apple)===A._solver()

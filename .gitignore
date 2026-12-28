@@ -1,7 +1,10 @@
-# Local script environment. Preserve pinned benchmark manifests.
+# Local Julia environments.
 /Manifest.toml
 /apple/Manifest.toml
 /windows/Manifest.toml
 
 # macOS Finder metadata
 .DS_Store
+
+# Generated benchmark data. Published snapshots remain in release tags.
+/benchmarks/results*/

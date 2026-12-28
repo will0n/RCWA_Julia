@@ -1,4 +1,4 @@
-# julia --project=. --threads=1 benchmarks/external_angles.jl
+# julia --project=windows --threads=1 benchmarks/external_angles.jl
 include("external_rcwa.jl")
 
 function angle_sweep()

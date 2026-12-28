@@ -6,7 +6,7 @@ end
 if !isdefined(@__MODULE__, :reference_rcwa)
     include(joinpath(@__DIR__, "reference_rcwa.jl"))
 end
-include(joinpath(@__DIR__, "..", "benchmarks", "pointwise_te.jl"))
+include(joinpath(@__DIR__, "pointwise_te_reference.jl"))
 
 CUDA.functional() || error("A functional CUDA device is required")
 CUDA.allowscalar(false)

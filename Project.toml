@@ -1,6 +1,6 @@
 name = "SimpleRCWA1D"
 uuid = "8a1632f7-cc83-4941-9452-9475ad595851"
-version = "1.2.1"
+version = "1.2.2"
 
 [deps]
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"

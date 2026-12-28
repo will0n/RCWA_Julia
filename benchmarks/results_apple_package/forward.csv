@@ -1,8 +1,0 @@
-test,same_inference,concrete,direct_us,namespace_us,direct_bytes,namespace_bytes
-apple_te,true,true,113.0,116.167,508752,508752
-apple_tm,true,true,398.916,397.91700000000003,1258560,1258560
-apple_grid,true,true,1232.5,1224.7079999999999,2223472,2223472
-metal_te,true,false,917.292,913.959,36544,36544
-metal_mode,true,false,714.0,711.542,110144,110144
-metal_grid,true,true,993.3749999999999,993.7909999999999,28512,28512
-metal_tm,true,true,1894.0,1899.0420000000001,1865456,1865456
