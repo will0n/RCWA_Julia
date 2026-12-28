@@ -1,0 +1,15 @@
+load_s = 2.050775583
+Julia = "1.13.5"
+macOS = "26.7.1"
+Metal = "1.13.0"
+first_TE15_cpu_s = 0.571151333
+first_TE15_metal_s = 4.601858625
+threads = 14
+blas_threads = 1
+gpu = "Total Number of Cores: 20"
+route = "B"
+BLAS = "LBTConfig([ILP64] libopenblas64_.0.3.30.dylib, [LP64] Accelerate, [ILP64] Accelerate)"
+memory = "51539607552"
+cores = "14"
+AppleAccelerate = "0.5.1"
+chip = "Apple M4 Pro"

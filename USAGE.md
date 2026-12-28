@@ -4,7 +4,7 @@
 
 ## 包安装与可选后端
 
-使用 Julia 1.12，在独立项目中执行以下命令。包名为 `SimpleRCWA1D`。按 Git URL 安装不需要注册到 General。
+使用 Julia 1.12 或更新的兼容 1.x 版本，在独立项目中执行以下命令。包名为 `SimpleRCWA1D`。按 Git URL 安装不需要注册到 General。
 
 ```julia
 using Pkg
@@ -35,6 +35,21 @@ DR, DT = RCWA_CUDA.rcwa_TE_grid(args...; Nc=5, orders=-2:2, eigensolver=:jacobi)
 ```
 
 Mac 上加载 `using AppleAccelerate, Metal, SimpleRCWA1D`，调用 `RCWA_Metal.rcwa_TE_grid` 返回同形状的 `MtlArray`。两种 GPU 网格都保留设备数组，需要下载时显式调用 `Array(DT)`。缺少扩展时直接调用会报错，不会自动改用 CPU。原有 `backend(:mkl)`、`backend(:cuda)`、`backend(:apple)`、`backend(:metal)` 仍返回底层实现模块，可继续使用。MKL 和 AppleAccelerate 会影响当前进程的 BLAS 配置。
+
+Mac 包入口示例（在已安装三个包的新会话中运行）：
+
+```julia
+using AppleAccelerate, Metal, SimpleRCWA1D
+args = (604:4:620, 304:4:320, 0.3, 1.457, 1.0, 1.0, 1.457, 632.8, 15)
+r, t = RCWA_Appl.rcwa_TE_grid(args...; Nc=5, orders=-2:2)
+R, T = RCWA_Metal.rcwa_TE_grid(args...; Nc=5, orders=-2:2, eigensolver=:jacobi)
+@assert t isa Array{Float64,3} && T isa MtlArray{Float32,3}
+@assert size(t) == size(T) == (5,5,5)
+```
+
+也可先加载 SimpleRCWA1D，再加载 AppleAccelerate 和 Metal。固定命名空间与 `backend(:apple)`、`backend(:metal)` 指向相同求解逻辑。Metal 网格的自动分批用 `batch_size=:auto`，网格求模请选 `:cpu`、`:jacobi` 或 TE 的 `:ipt`。Metal 独立求模的 `:cpu` 和 `:auto` 返回主机数组。
+
+若 Julia 1.13 在 FFTW 1.9.0 的 providers.jl 预编译时报 `ccall library name` 错误，先检查 General 注册表更新是否成功。在临时测试环境刷新注册表并重新解析依赖。本次 Mac 测试使用 FFTW 1.10.0 通过。详见 [Apple 包化验证](benchmarks/REPORT_APPLE_PACKAGE.md)。
 
 **原有脚本用户**请从仓库根目录启动 `julia --project=windows --threads=auto` 或 `julia --project=apple --threads=auto`，首次运行 `using Pkg; Pkg.instantiate()`。原先的 Windows 对照依赖已迁入 `windows/Project.toml`。下文的 `include` 示例与离线实验使用源码环境，路径均相对于仓库根目录。建议与包入口分开会话，避免同名函数冲突。
 
